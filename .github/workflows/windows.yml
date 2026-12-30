@@ -1,0 +1,48 @@
+name: Lighthouse Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Unity Personal credentials
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          for key in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing $key. See README.md"
+              exit 1
+            fi
+          done
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneWindows64
+          buildMethod: LighthouseLevel.BuildWindows
+          versioning: None
+          buildsPath: build
+      - name: Verify Windows player
+        run: |
+          test -s build/Windows/Lighthouse.exe
+          test -s build/Windows/UnityPlayer.dll
+          test -s build/Windows/Lighthouse_Data/level0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lighthouse-Windows-x64
+          path: |
+            build/Windows/
+            !build/Windows/*_BackUpThisFolder_ButDontShipItWithYourGame/**
+          if-no-files-found: error
+          retention-days: 14
