@@ -12,7 +12,26 @@ using Object = UnityEngine.Object;
 public static partial class LighthouseLevel
 {
     const string Dir = "Assets/Generated/";
-    const string Level = Dir + "Quarters.unity";
+    const string Level = Dir + "Watch.unity";
+
+    // A project extracted from source has no generated scene. Keep old Quarters
+    // intact and only take over a clean, untitled startup or legacy scene.
+    [InitializeOnLoadMethod]
+    static void ScheduleFirstBuild()
+    {
+        if (!Application.isBatchMode) EditorApplication.delayCall += OpenTower;
+    }
+
+    static void OpenTower()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
+            UnityEngine.SceneManagement.SceneManager.sceneCount != 1) return;
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (!scene.isLoaded || scene.isDirty ||
+            (scene.path != "" && scene.path != Dir + "Quarters.unity")) return;
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level)) EditorSceneManager.OpenScene(Level);
+        else BuildLevel();
+    }
 
     [MenuItem("Lighthouse/Build Level")]
     public static void BuildLevel()
@@ -25,9 +44,13 @@ public static partial class LighthouseLevel
         if (!Application.isBatchMode)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level) &&
-                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Quarters и её материалы?", "Создать", "Отмена")) return;
+                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Watch и её материалы?", "Создать", "Отмена")) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         }
+        var illustration = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Coast.png");
+        if (!illustration) illustration = Resources.Load<Texture2D>("Coast");
+        if (!illustration)
+            throw new Exception("Фон меню не импортирован. Проверьте Assets/Resources/Coast.png.");
         if (!AssetDatabase.IsValidFolder("Assets/Generated"))
             AssetDatabase.CreateFolder("Assets", "Generated");
         var renderer = SaveAsset<UniversalRendererData>("Renderer",
@@ -199,10 +222,10 @@ public static partial class LighthouseLevel
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
         var menu = player.AddComponent<LighthouseMenu>();
-        menu.coast = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Atmosphere/Coast.png");
+        menu.coast = illustration;
         var weather = player.AddComponent<StormWeather>();
         weather.rain = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Atmosphere/Storm.ogg");
-        if (!menu.coast || !weather.rain) throw new Exception("Проверьте файлы в Assets/Atmosphere");
+        if (!weather.rain) Debug.LogWarning("Нет звука шторма в Assets/Atmosphere.");
         weather.lamps = oil;
         weather.flash = Lamp(null,new(0,2.7f,0),new(.56f,.76f,1),10,0);
         weather.flash.name = "Lightning";
@@ -224,11 +247,14 @@ public static partial class LighthouseLevel
                 throw new Exception("Предмет перекрыт: " + prop.name);
         if (Physics.Raycast(actions.peephole.position, actions.peephole.forward, 1f))
             throw new Exception("Обзор из шкафа перекрыт.");
-        CheckTower(actions.run,surface,doors[1]);
+        var enemy = weather.handheld.GetComponentInParent<KeeperAI>();
+        if (!enemy || !enemy.strike || !enemy.strike.bat || !menu.coast)
+            throw new Exception("Проверьте Смотрителя, биту и фон.");
+        CheckTower(actions.run,surface,doors[1],enemy.transform.position);
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("Quarters — уровень создан");
+        Debug.Log("Watch — уровень создан");
     }
 
     static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
@@ -239,8 +265,9 @@ public static partial class LighthouseLevel
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         surface.overrideVoxelSize = true;
         surface.voxelSize = .075f;
-        var root = new GameObject("Blind Keeper");
-        root.transform.position = new(0,0,3.8f);
+        var root = new GameObject("Смотритель");
+        root.transform.position = new(-.8f,0,-1.55f);
+        root.transform.rotation = Quaternion.Euler(0,-90,0);
         var agent = root.AddComponent<NavMeshAgent>();
         agent.enabled = false; // Enabled after the runtime bake.
         agent.radius = .34f;
@@ -248,11 +275,12 @@ public static partial class LighthouseLevel
         agent.angularSpeed = 360;
         agent.acceleration = 14;
         agent.stoppingDistance = .23f;
-        var keeper = root.AddComponent<BlindKeeper>();
+        var keeper = root.AddComponent<KeeperAI>();
+        var strike = keeper.strike = root.AddComponent<KeeperStrike>();
         keeper.surface = surface;
         keeper.doors = doors;
         keeper.player = player;
-        keeper.route = new Vector3[] { new(3.2f,0,1.3f), new(-3.9f,0,1.3f),
+        keeper.route = new Vector3[] { new(-3.9f,0,-1.15f), new(-3.9f,0,1.3f), new(3.2f,0,1.3f),
             new(-3.9f,0,-1.15f), new(1.45f,0,-1.65f), new(-1.3f,0,-3.6f),
             new(-3.9f,0,-1.15f), new(0,0,3.8f), new(0,-H,2),
             new(1.2f,-H,0), new(0,0,4), new(0,H,0), new(0,2*H,2),
@@ -273,17 +301,53 @@ public static partial class LighthouseLevel
             else keeper.rightLeg = leg;
             Decor("Leg",leg,new(0,-.32f,0),new(.18f,.63f,.19f),iron);
             Decor("Boot",leg,new(0,-.68f,.05f),new(.2f,.19f,.32f),iron);
+            if (side > 0) continue;
             Decor("Sleeve",root.transform,new(side*.32f,1.27f,.04f),new(.15f,.55f,.21f),coat);
             Decor("Glove",root.transform,new(side*.32f,.99f,.09f),new(.14f,.17f,.17f),iron);
         }
-        Decor("Coat",root.transform,new(0,1.09f,0),new(.5f,.92f,.33f),coat);
-        Decor("Belt",root.transform,new(0,1.03f,0),new(.53f,.09f,.35f),wood);
-        Decor("Collar",root.transform,new(0,1.54f,0),new(.54f,.14f,.38f),iron);
-        Decor("Face",root.transform,new(0,1.73f,.075f),new(.29f,.33f,.28f),skin);
-        Decor("Blindfold",root.transform,new(0,1.76f,.075f),new(.31f,.09f,.3f),cloth);
-        Decor("Brim",root.transform,new(0,1.87f,.07f),new(.47f,.04f,.46f),iron);
-        Decor("Cap",root.transform,new(0,1.94f,.03f),new(.34f,.13f,.33f),coat);
-        keeper.lantern = Joint("Lantern",new(.32f,.99f,.14f));
+        strike.torso = Joint("Spine",Vector3.zero);
+        strike.shoulder = Joint("Right shoulder",new(.32f,1.5f,0));
+        strike.shoulder.SetParent(strike.torso,false);
+        strike.elbow = Joint("Elbow",new(0,-.335f,0));
+        strike.elbow.SetParent(strike.shoulder,false);
+        Decor("Upper arm",strike.shoulder,new(0,-.14f,0),new(.18f,.39f,.21f),coat);
+        Decor("Forearm",strike.elbow,new(0,-.13f,0),new(.16f,.31f,.18f),coat);
+        Decor("Fist",strike.elbow,new(0,-.316f,0),new(.15f,.17f,.17f),iron);
+        strike.bat = Joint("Bat grip",new(0,-.316f,0));
+        strike.bat.SetParent(strike.elbow,false);
+        void BatPart(float z,float length,float width,Material finish)
+        {
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            part.name = "Bat";
+            part.transform.SetParent(strike.bat,false);
+            part.transform.localPosition = new(0,0,z);
+            part.transform.localRotation = Quaternion.Euler(90,0,0);
+            part.transform.localScale = new(width,length/2,width);
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.GetComponent<Renderer>().sharedMaterial = finish;
+        }
+        var ash = Paint("Ash","B17A4D");
+        BatPart(.07f,.42f,.055f,wood);
+        BatPart(-.14f,.04f,.084f,iron);
+        BatPart(.27f,.14f,.074f,ash);
+        BatPart(.58f,.52f,.105f,ash);
+        BatPart(.75f,.035f,.11f,iron);
+        BatPart(.8f,.026f,.11f,iron);
+        strike.Walk(0);
+        Decor("Coat",strike.torso,new(0,1.09f,0),new(.5f,.92f,.33f),coat);
+        Decor("Belt",strike.torso,new(0,1.03f,0),new(.53f,.09f,.35f),wood);
+        Decor("Collar",strike.torso,new(0,1.54f,0),new(.54f,.14f,.38f),iron);
+        Decor("Face",strike.torso,new(0,1.73f,.075f),new(.29f,.33f,.28f),skin);
+        foreach (float x in new[] {-.07f,.07f})
+        {
+            Decor("Socket",strike.torso,new(x,1.76f,.217f),new(.095f,.046f,.02f),iron);
+            Decor("Eye",strike.torso,new(x,1.755f,.23f),new(.041f,.018f,.012f),amber);
+        }
+        Decor("Nose",strike.torso,new(0,1.71f,.232f),new(.047f,.081f,.056f),skin);
+        Decor("Beard",strike.torso,new(0,1.626f,.19f),new(.27f,.092f,.075f),iron);
+        Decor("Brim",strike.torso,new(0,1.87f,.07f),new(.47f,.04f,.46f),iron);
+        Decor("Cap",strike.torso,new(0,1.94f,.03f),new(.34f,.13f,.33f),coat);
+        keeper.lantern = Joint("Lantern",new(-.32f,.99f,.14f));
         Decor("Hook",keeper.lantern,new(0,-.11f,0),new(.035f,.24f,.035f),iron);
         Decor("Flame",keeper.lantern,new(0,-.31f,0),new(.14f,.21f,.14f),amber);
         foreach (float y in new[] {-.2f,-.43f})
@@ -363,7 +427,7 @@ public static partial class LighthouseLevel
     public static void BuildWindows()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        if (Application.isBatchMode) BuildLevel();
+        if (Application.isBatchMode || !AssetDatabase.LoadAssetAtPath<SceneAsset>(Level)) BuildLevel();
         if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(Level))
             throw new Exception("Сначала выберите Lighthouse → Build Level");
         const string folder = "build/Windows";

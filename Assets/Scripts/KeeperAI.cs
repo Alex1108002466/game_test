@@ -5,7 +5,7 @@ using Unity.AI.Navigation;
 using Sound = LighthouseNoise.Kind;
 
 [RequireComponent(typeof(NavMeshAgent))]
-public sealed class BlindKeeper : MonoBehaviour
+public sealed class KeeperAI : MonoBehaviour
 {
     enum Mode { Patrol, Investigate, Chase, Search }
     public NavMeshSurface surface;
@@ -13,7 +13,12 @@ public sealed class BlindKeeper : MonoBehaviour
     public SlidingDoor[] doors;
     public Transform leftLeg, rightLeg, lantern;
     public Vector3[] route;
+    public KeeperStrike strike;
     NavMeshAgent agent;
+    Camera eyes;
+    bool sees, attacking;
+    float nextTarget, retry;
+    Quaternion initialRotation;
     Mode mode;
     Vector3 home, lastSound, cabinetFront;
     int waypoint, catches;
@@ -25,25 +30,37 @@ public sealed class BlindKeeper : MonoBehaviour
     void Start()
     {
         home = transform.position;
-        cabinetFront = player.wardrobe.TransformPoint(new Vector3(0,0,1.35f));
+        eyes = player.GetComponentInChildren<Camera>();
+        initialRotation = transform.rotation;
+        cabinetFront = player.wardrobe.TransformPoint(new Vector3(0,0,1.95f));
         agent = GetComponent<NavMeshAgent>();
         Physics.SyncTransforms();
         surface.BuildNavMesh();
-        if (!NavMesh.SamplePosition(home, out var start, 1, NavMesh.AllAreas))
+        LighthouseNoise.Heard += Hear;
+        RestoreAgent();
+    }
+
+    void RestoreAgent()
+    {
+        retry = Time.unscaledTime+2;
+        agent.enabled = false;
+        if (!NavMesh.SamplePosition(home,out var start,1.8f,NavMesh.AllAreas) &&
+            !NavMesh.SamplePosition(new Vector3(0,0,3.8f),out start,1.5f,NavMesh.AllAreas))
         {
-            Debug.LogError("Смотритель не нашёл пол. Создайте сцену через Lighthouse → Build Level.");
-            enabled = false;
+            Debug.LogError("Нет NavMesh у Смотрителя. Выполняется повторная генерация.");
+            surface.BuildNavMesh();
             return;
         }
-        transform.position = home = start.position;
+        transform.SetPositionAndRotation(home = start.position,initialRotation);
         agent.enabled = true;
+        if (!agent.isOnNavMesh) return;
+        grace = Time.time + 3;
         var path = new NavMeshPath();
         foreach (var point in route)
         {
             if (!agent.CalculatePath(point, path) || path.status != NavMeshPathStatus.PathComplete)
                 Debug.LogWarning($"Нет полного пути патруля до {point}. Проверьте лестницу и левый проход.");
         }
-        LighthouseNoise.Heard += Hear;
         Patrol();
     }
 
@@ -68,7 +85,7 @@ public sealed class BlindKeeper : MonoBehaviour
 
     void Hear(Vector3 source, Sound sound)
     {
-        if (!isActiveAndEnabled || Time.time < grace) return;
+        if (!isActiveAndEnabled || attacking || !agent.enabled || !agent.isOnNavMesh || sees || Time.time < grace) return;
         bool lure = sound == Sound.Bell || sound == Sound.Impact;
         if (!lure && Time.time < distractionUntil) return;
         float range = sound switch { Sound.Step => 5.2f, Sound.Door => 7, Sound.Creak => 9,
@@ -99,24 +116,51 @@ public sealed class BlindKeeper : MonoBehaviour
         if (inspecting) MoveTo(cabinetFront);
     }
 
-    void Catch()
+    bool Clear(Vector3 target)
     {
-        if (player.run && player.run.Capture()) return;
+        return !Physics.Linecast(transform.position + Vector3.up*1.73f, target,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+    }
+
+    bool CanSee()
+    {
+        if (player.Hidden) return false;
+        Vector3 offset = eyes.transform.position - (transform.position + Vector3.up*1.73f);
+        float range = LighthouseMenu.Difficulty == 0 ? 7 : LighthouseMenu.Difficulty == 1 ? 10 : 13;
+        if (offset.sqrMagnitude > range*range) return false;
+        offset.y = 0;
+        return Vector3.Dot(transform.forward,offset.normalized) >= .5f && Clear(eyes.transform.position);
+    }
+
+    System.Collections.IEnumerator Catch()
+    {
+        attacking = true;
+        sees = false;
+        yield return strike.Perform(player,agent);
+        if (player.run.Capture()) yield break;
         catches++;
         player.Caught();
         agent.Warp(home);
+        transform.rotation = initialRotation;
         agent.ResetPath();
         waypoint = 0;
-        distractionUntil = 0;
+        distractionUntil = nextTarget = 0;
         grace = Time.time + 3;
         lastFootstep = -10;
         heard = "тишина";
         Patrol();
+        yield return strike.Reveal();
+        attacking = false;
     }
 
     void Update()
     {
-        if (Time.timeScale == 0 || !agent.isOnNavMesh) return;
+        if (Time.timeScale == 0 || attacking) return;
+        if (!agent.enabled || !agent.isOnNavMesh)
+        {
+            if (Time.unscaledTime >= retry) RestoreAgent();
+            return;
+        }
         if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) debug = !debug;
         float pace = mode switch { Mode.Patrol => 1.18f, Mode.Search => 1.45f, Mode.Chase => 3.65f, _ => 2.45f };
         agent.speed = pace * LighthouseMenu.Speed;
@@ -126,12 +170,27 @@ public sealed class BlindKeeper : MonoBehaviour
         AnimateBody();
         if (Time.time < grace) return;
 
-        // Only physical contact or a deliberate cupboard inspection reveals the player.
-        if (!player.Hidden && Vector3.Distance(transform.position, player.transform.position) < .88f &&
+        sees = CanSee();
+        float distance = Vector3.Distance(transform.position, player.transform.position);
+        if (!player.Hidden && (distance < .75f || (sees && distance < 1.34f)) &&
+            Clear(eyes.transform.position) &&
             !Physics.Linecast(transform.position + Vector3.up, player.transform.position + Vector3.up,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            Catch();
+            StartCoroutine(Catch());
+            return;
+        }
+        if (sees)
+        {
+            mode = Mode.Chase;
+            inspecting = false;
+            lastSound = player.transform.position;
+            deadline = Time.time + 3;
+            if (Time.time >= nextTarget)
+            {
+                MoveTo(lastSound);
+                nextTarget = Time.time + .12f;
+            }
             return;
         }
         if (wait) return;
@@ -140,7 +199,7 @@ public sealed class BlindKeeper : MonoBehaviour
         {
             if (inspecting && Vector3.Distance(transform.position, cabinetFront) < .65f)
             {
-                if (player.Hidden) { Catch(); return; }
+                if (player.Hidden) { StartCoroutine(Catch()); return; }
                 inspecting = false;
             }
             if (Time.time >= deadline) Patrol();
@@ -163,6 +222,7 @@ public sealed class BlindKeeper : MonoBehaviour
         float speed = agent.velocity.magnitude;
         gait += speed * Time.deltaTime * 5;
         float swing = Mathf.Sin(gait) * Mathf.Min(1, speed);
+        strike.Walk(swing);
         leftLeg.localRotation = Quaternion.Euler(22*swing,0,0);
         rightLeg.localRotation = Quaternion.Euler(-22*swing,0,0);
         lantern.localRotation = Quaternion.Euler(9*swing,0,5*Mathf.Sin(Time.time*1.6f));
@@ -175,11 +235,11 @@ public sealed class BlindKeeper : MonoBehaviour
 
     void OnGUI()
     {
-        if (Time.timeScale == 0) return;
-        if (Time.time < grace)
+        if (Time.timeScale == 0 || attacking || !agent || !agent.enabled || !agent.isOnNavMesh) return;
+        if (Time.time < grace && catches>0)
             GUI.Box(new Rect(Screen.width/2f-175,60,350,40), $"Смотритель поймал вас  ·  Поимок: {catches}");
         if (debug)
-            GUI.Box(new Rect(12,12,350,68), $"F1   {states[(int)mode]}   /   {heard}\n" +
+            GUI.Box(new Rect(12,12,390,92), $"F1   {states[(int)mode]}   /   {heard}\n{(sees ? "Видит игрока" : "Нет контакта")}   ·   {Vector3.Distance(transform.position,player.transform.position):F1} м\n" +
                 $"Цель X {agent.destination.x:F1} Y {agent.destination.y:F1} Z {agent.destination.z:F1}   " +
                 (inspecting ? "Проверяет шкаф" : $"Поимок: {catches}"));
     }

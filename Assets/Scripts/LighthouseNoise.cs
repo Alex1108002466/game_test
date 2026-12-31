@@ -3,13 +3,13 @@ using UnityEngine;
 
 public static class LighthouseNoise
 {
-    public enum Kind { Step, Door, Creak, Impact, Bell, KeeperStep }
+    public enum Kind { Step, Door, Creak, Impact, Bell, KeeperStep, Strike }
     public static event Action<Vector3,Kind> Heard;
-    static readonly AudioClip[] clips = new AudioClip[6];
+    static readonly AudioClip[] clips = new AudioClip[7];
 
     public static void Emit(Vector3 position, Kind kind)
     {
-        if (kind != Kind.KeeperStep) Heard?.Invoke(position, kind);
+        if (kind != Kind.KeeperStep && kind != Kind.Strike) Heard?.Invoke(position, kind);
         int index = (int)kind;
         if (!clips[index]) clips[index] = MakeClip(kind);
         AudioSource.PlayClipAtPoint(clips[index], position, kind == Kind.Bell ? 1f : .65f);
@@ -31,6 +31,12 @@ public static class LighthouseNoise
             float drift = kind == Kind.Creak ? .26f * Mathf.Sin(28*t) : 0;
             phase += 2 * Mathf.PI * hz * (1 + drift) / rate;
             float hiss = (float)rng.NextDouble() * 2 - 1;
+            if (kind == Kind.Strike)
+            {
+                samples[i] = .65f*Mathf.Sin(2*Mathf.PI*(125-220*t)*t)*Mathf.Exp(-19*t)
+                    + .34f*hiss*Mathf.Exp(-68*t);
+                continue;
+            }
             float wave = .48f * Mathf.Sin(phase) + .28f * Mathf.Sin(phase * 2.37f);
             samples[i] = Mathf.Min(1, t*250) * Mathf.Exp(-6*t/duration) *
                 (wave + hiss * (kind == Kind.Bell ? .01f : .2f));

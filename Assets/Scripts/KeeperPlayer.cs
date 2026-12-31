@@ -34,7 +34,7 @@ public sealed class KeeperPlayer : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale == 0 || (interaction && interaction.Hidden)) return;
+        if (Time.timeScale == 0 || (interaction && (interaction.Hidden || interaction.Captured))) return;
         var keys = Keyboard.current;
         var mouse = Mouse.current;
         if (keys == null || mouse == null) return;

@@ -34,15 +34,28 @@ public sealed class QuartersInteraction : MonoBehaviour
         }
     }
 
+    public bool Captured { get; private set; }
+    public void BeginCapture()
+    {
+        Captured = true;
+        if (Hidden)
+        {
+            Hide(false);
+            GetComponent<KeeperPlayer>().Relocate(wardrobe.TransformPoint(new Vector3(0,.04f,.93f)));
+        }
+        if (held) held.gameObject.SetActive(false);
+    }
+
     public void Caught()
     {
-        if (Hidden) Hide(false);
+        Captured = false;
+        if (held) held.gameObject.SetActive(true);
         GetComponent<KeeperPlayer>().ReturnToStart();
     }
 
     void LateUpdate()
     {
-        if (Time.timeScale == 0 || Keyboard.current == null || Mouse.current == null) return;
+        if (Captured || Time.timeScale == 0 || Keyboard.current == null || Mouse.current == null) return;
         bool interact = Keyboard.current.eKey.wasPressedThisFrame;
         bool use = Mouse.current.leftButton.wasPressedThisFrame;
         prompt = "";
@@ -115,7 +128,7 @@ public sealed class QuartersInteraction : MonoBehaviour
 
     void OnGUI()
     {
-        if (Time.timeScale == 0) return;
+        if (Captured || Time.timeScale == 0) return;
         label ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
         float x = Screen.width * .5f, y = Screen.height * .5f;
         if (Hidden)

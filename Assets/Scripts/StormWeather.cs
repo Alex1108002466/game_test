@@ -19,7 +19,7 @@ public sealed class StormWeather : MonoBehaviour
         surf.spatialBlend = 0;
         surf.ignoreListenerPause = true;
         surf.volume = .65f;
-        surf.Play();
+        if (rain) surf.Play();
         nextStorm = Time.time + 9;
     }
 

@@ -110,7 +110,7 @@ public static partial class LighthouseLevel
 
     // Exercise the generated colliders before saving. Moving doors are excluded
     // from the bake. Temporarily close the locked side with a static panel.
-    static void CheckTower(StormRun run, NavMeshSurface surface, SlidingDoor locked)
+    static void CheckTower(StormRun run, NavMeshSurface surface, SlidingDoor locked, Vector3 keeperStart)
     {
         var panel = locked.GetComponentInChildren<BoxCollider>().gameObject;
         int previous = panel.layer;
@@ -128,6 +128,7 @@ public static partial class LighthouseLevel
                     path.status != NavMeshPathStatus.PathComplete)
                     throw new System.Exception("Нет пути от старта к " + position);
             }
+            Reach(keeperStart);
             Reach(new(1.25f,-H,0));
             Reach(new(0,2*H,1.9f));
             foreach (int side in new[] {-1,1}) Reach(new(-2.6f,side*H,0));

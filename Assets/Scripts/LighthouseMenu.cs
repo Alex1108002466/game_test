@@ -29,6 +29,7 @@ public sealed class LighthouseMenu : MonoBehaviour
 
     void Awake()
     {
+        if (!coast) coast = Resources.Load<Texture2D>("Coast");
         Difficulty = Mathf.Clamp(PlayerPrefs.GetInt("mode",1),0,2);
         AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("volume",.8f));
         Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("look",.095f),.025f,.25f);
@@ -143,7 +144,12 @@ public sealed class LighthouseMenu : MonoBehaviour
         Rect frame = new(0,(720-h)/2,w,h);
         if (page!=Page.Pause)
         {
-            GUI.DrawTexture(frame,coast,ScaleMode.ScaleAndCrop);
+            Fill(frame,Ink);
+            if (coast)
+            {
+                float width = h*coast.width/coast.height;
+                GUI.DrawTexture(new Rect(w-width,frame.y,width,h),coast,ScaleMode.StretchToFill);
+            }
             Fill(frame,new Color(0,.02f,.03f,page==Page.Main ? .09f : .45f));
         }
         else Fill(frame,new Color(.01f,.045f,.055f,.87f));
@@ -186,7 +192,7 @@ public sealed class LighthouseMenu : MonoBehaviour
             case Page.Guide:
                 Heading("СМОТРИТЕЛЬ МАЯКА","Как играть");
                 Label("Почините лодку в подвале или зажгите огонь наверху. Ищите детали на красных тумбах. Лестница за низкой балкой.",218,18,Color.white,444,103);
-                Label("Смотритель слеп. Присядьте, обходите скрипучие доски и бросайте вещи, чтобы отвлечь его. Третья поимка станет последней.",320,18,Mist,444,100);
+                Label("Смотритель видит и слышит вас. Прячьтесь за стенами, отвлекайте его шумом и избегайте удара битой. Третья поимка станет последней.",320,18,Mist,444,100);
                 Label("WASD    Ходьба       Ctrl    Присесть\nE    Предметы, двери, шкаф, люк\nЛКМ    Установить деталь или ударить в колокол\nG    Бросить       F    Фонарь       Tab    Журнал",429,17,Color.white,490,112);
                 if (Button("Назад",583,true)) Back();
                 break;

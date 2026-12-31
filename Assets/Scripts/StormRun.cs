@@ -5,6 +5,8 @@ public sealed class StormRun : MonoBehaviour
 {
     public const float Storey = 3.7f;
     float Duration => 60f * LighthouseMenu.Minutes;
+    QuartersInteraction player;
+    void Awake() => player = GetComponent<QuartersInteraction>();
     public Transform water;
     public CarryItem[] parts;
     public Vector3[] sockets;
@@ -70,7 +72,7 @@ public sealed class StormRun : MonoBehaviour
 
     void Update()
     {
-        if (Ended || Time.timeScale == 0) return;
+        if (Ended || player.Captured || Time.timeScale == 0) return;
         progress = Mathf.Min(1, progress + Time.deltaTime * Rate / Duration);
         water.position = new Vector3(0,-Storey + .12f + progress * 1.08f,0);
         if (progress >= 1)
@@ -82,7 +84,7 @@ public sealed class StormRun : MonoBehaviour
     void OnGUI()
     {
         float mid = Screen.width*.5f, top = Screen.height*.5f;
-        if (Time.timeScale == 0) return;
+        if (player.Captured || Time.timeScale == 0) return;
         int s = Mathf.CeilToInt(Duration*(1-progress)/Rate);
         float x = Screen.width-312;
         GUI.Box(new Rect(x,12,300,68),
