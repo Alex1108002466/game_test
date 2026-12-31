@@ -1,11 +1,10 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 public sealed class StormRun : MonoBehaviour
 {
     public const float Storey = 3.7f;
-    public const float Duration = 720;
+    float Duration => 60f * LighthouseMenu.Minutes;
     public Transform water;
     public CarryItem[] parts;
     public Vector3[] sockets;
@@ -15,8 +14,7 @@ public sealed class StormRun : MonoBehaviour
     readonly bool[] installed = new bool[6];
     int catches;
     float progress;
-    string ending, detail;
-    public bool Ended => ending != null;
+    public bool Ended { get; private set; }
     float Rate => 1 + .35f * catches;
 
     void Start()
@@ -56,21 +54,18 @@ public sealed class StormRun : MonoBehaviour
             if (!installed[i]) return title + "  ·  Нужно " + (3 - Count(start)) + "  ·  Tab";
         if (use)
         {
-            if (beacon) End("Ответный огонь", "Корабль заметил ваш сигнал. За вами выслали шлюпку.");
-            else End("Через рифы", "Вы спустили лодку на воду и добрались до берега.");
+            if (beacon) End("Ответный огонь", "Корабль заметил ваш сигнал. За вами выслали шлюпку.",true);
+            else End("Через рифы", "Вы спустили лодку на воду и добрались до берега.",true);
         }
         return beacon ? "ЛКМ  ·  Подать сигнал кораблю" : "ЛКМ  ·  Спустить лодку";
     }
 
     int Count(int first) => (installed[first] ? 1 : 0) + (installed[first+1] ? 1 : 0) + (installed[first+2] ? 1 : 0);
 
-    void End(string title, string text)
+    void End(string title, string summary, bool won=false)
     {
-        ending = title;
-        detail = text;
-        Time.timeScale = 0;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        Ended = true;
+        GetComponent<LighthouseMenu>().Finish(title,summary,won);
     }
 
     void Update()
@@ -87,25 +82,6 @@ public sealed class StormRun : MonoBehaviour
     void OnGUI()
     {
         float mid = Screen.width*.5f, top = Screen.height*.5f;
-        if (Ended)
-        {
-            GUI.Box(new Rect(mid-250,top-85,500,170), ending);
-            GUI.Label(new Rect(mid-225,top-48,450,50), detail);
-            if (GUI.Button(new Rect(mid-190,top+22,180,40),"Новая попытка"))
-            {
-                Time.timeScale = 1;
-                SceneManager.LoadScene(gameObject.scene.name);
-            }
-            if (GUI.Button(new Rect(mid+10,top+22,180,40),"Выйти"))
-            {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
-            }
-            return;
-        }
         if (Time.timeScale == 0) return;
         int s = Mathf.CeilToInt(Duration*(1-progress)/Rate);
         float x = Screen.width-312;
@@ -115,7 +91,7 @@ public sealed class StormRun : MonoBehaviour
         GUI.DrawTexture(new Rect(x+10,66,280*progress,5),Texture2D.whiteTexture);
         GUI.color = Color.white;
         Vector3 p = transform.position;
-        if (p.z > 5 && p.z < 9 && Mathf.Abs(p.x) < 1.65f)
+        if (LighthouseMenu.Hints && p.z > 5 && p.z < 9 && Mathf.Abs(p.x) < 1.65f)
         {
             int landing = Mathf.Clamp(Mathf.RoundToInt(p.y/Storey),-1,2);
             string down = landing > -1 ? "←  " + Floors[landing] : "";

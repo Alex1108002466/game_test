@@ -124,8 +124,8 @@ public sealed class QuartersInteraction : MonoBehaviour
             return;
         }
         GUI.DrawTexture(new Rect(x-2,y-2,4,4), Texture2D.whiteTexture);
-        if (!string.IsNullOrEmpty(prompt)) GUI.Box(new Rect(x-210,y+28,420,36), prompt, label);
+        if (LighthouseMenu.Hints && !string.IsNullOrEmpty(prompt)) GUI.Box(new Rect(x-210,y+28,420,36), prompt, label);
         if (held) GUI.Box(new Rect(16, Screen.height-55, 330,36),
-            held.Title + (held.beam ? "    ·    F свет" : "") + "    ·    G бросить", label);
+            held.Title + (LighthouseMenu.Hints ? (held.beam ? "    ·    F свет" : "") + "    ·    G бросить" : ""), label);
     }
 }

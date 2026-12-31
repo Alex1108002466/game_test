@@ -60,7 +60,7 @@ public sealed class BlindKeeper : MonoBehaviour
     {
         mode = Mode.Patrol;
         inspecting = false;
-        agent.speed = 1.18f;
+
         deadline = Time.time + 50;
         MoveTo(route[waypoint]);
         waypoint = (waypoint + 1) % route.Length;
@@ -73,6 +73,7 @@ public sealed class BlindKeeper : MonoBehaviour
         if (!lure && Time.time < distractionUntil) return;
         float range = sound switch { Sound.Step => 5.2f, Sound.Door => 7, Sound.Creak => 9,
             Sound.Impact => 12, _ => 18 };
+        if (!lure) range *= LighthouseMenu.Hearing;
         if (Vector3.Distance(transform.position, source) > range) return;
         heard = sound switch { Sound.Step => "шаги", Sound.Creak => "скрип доски",
             Sound.Impact => "удар предмета", Sound.Bell => "колокол", _ => "дверь" };
@@ -81,7 +82,7 @@ public sealed class BlindKeeper : MonoBehaviour
         lastFootstep = sound == Sound.Step ? Time.time : -10;
         mode = pursuit ? Mode.Chase : Mode.Investigate;
         inspecting = false;
-        agent.speed = pursuit ? 3.65f : 2.45f;
+
         lastSound = source;
         deadline = Time.time + (pursuit ? 3 : 24);
         MoveTo(source);
@@ -90,7 +91,7 @@ public sealed class BlindKeeper : MonoBehaviour
     void Search()
     {
         mode = Mode.Search;
-        agent.speed = 1.45f;
+
         deadline = Time.time + 7;
         nextScan = 0;
         // Decide from the noise location alone, regardless of occupancy.
@@ -117,6 +118,8 @@ public sealed class BlindKeeper : MonoBehaviour
     {
         if (Time.timeScale == 0 || !agent.isOnNavMesh) return;
         if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) debug = !debug;
+        float pace = mode switch { Mode.Patrol => 1.18f, Mode.Search => 1.45f, Mode.Chase => 3.65f, _ => 2.45f };
+        agent.speed = pace * LighthouseMenu.Speed;
         bool wait = Time.time < grace;
         foreach (var door in doors) wait |= door.WaitForPassage(transform.position);
         agent.isStopped = wait;

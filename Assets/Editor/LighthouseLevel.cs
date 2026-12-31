@@ -38,7 +38,12 @@ public static partial class LighthouseLevel
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(.32f, .38f, .46f);
+        RenderSettings.ambientLight = new Color(.245f, .31f, .39f);
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = .039f;
+        RenderSettings.fogColor = new Color(.07f,.135f,.16f);
+        var oil = new Light[2];
         var plaster = Paint("Salt", "899591");
         var iron = Paint("Iron", "29363B");
         var wood = Paint("Oak", "714731");
@@ -77,7 +82,7 @@ public static partial class LighthouseLevel
             Box("Brace", null, new(side*2,1.18f,0), new(2,.16f,.32f), pine);
             Box("Chain", null, new(side*2,3,side*1.6f), new(.04f,1,.04f), iron);
             Box("Oil lamp", null, new(side*2,2.38f,side*1.6f), new(.22f,.33f,.22f), amber);
-            Lamp(null, new(side*2,2.2f,side*1.6f), new(1,.58f,.26f), 6, 5);
+            oil[side<0 ? 0 : 1] = Lamp(null, new(side*2,2.2f,side*1.6f), new(1,.58f,.26f), 6, 5);
         }
         Box("Lintel", null, new(0,2.35f,0), new(1.8f,2.2f,.35f), wood);
         Box("Low beam", null, new(0,1.36f,0), new(2,.22f,.48f), pine);
@@ -183,6 +188,8 @@ public static partial class LighthouseLevel
         torch.beam.spotAngle = 48;
         torch.beam.range = 14;
         torch.beam.intensity = 24;
+        torch.beam.shadows = LightShadows.Soft;
+        torch.beam.shadowStrength = .8f;
         torch.beam.enabled = false;
         actions.bell = new GameObject("Ship bell").transform;
         actions.bell.position = new(-1.95f,1.47f,-.58f);
@@ -191,7 +198,15 @@ public static partial class LighthouseLevel
         Box("Skirt",actions.bell,new(0,-.05f,0),new(.34f,.1f,.34f),brass);
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
-        var surface = AddKeeper(actions, doors, iron, amber, cloth, wood);
+        var menu = player.AddComponent<LighthouseMenu>();
+        menu.coast = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Atmosphere/Coast.png");
+        var weather = player.AddComponent<StormWeather>();
+        weather.rain = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Atmosphere/Storm.ogg");
+        if (!menu.coast || !weather.rain) throw new Exception("Проверьте файлы в Assets/Atmosphere");
+        weather.lamps = oil;
+        weather.flash = Lamp(null,new(0,2.7f,0),new(.56f,.76f,1),10,0);
+        weather.flash.name = "Lightning";
+        var surface = AddKeeper(actions, doors, iron, amber, cloth, wood, weather);
         Physics.SyncTransforms();
         if (!Physics.Raycast(new Vector3(0,1.6f,-2), Vector3.forward, 3) ||
             Physics.Raycast(new Vector3(0,.9f,-2), Vector3.forward, 3) ||
@@ -217,7 +232,7 @@ public static partial class LighthouseLevel
     }
 
     static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
-        Material amber, Material cloth, Material wood)
+        Material amber, Material cloth, Material wood, StormWeather weather)
     {
         var surface = new GameObject("Navigation").AddComponent<NavMeshSurface>();
         surface.layerMask = 1 << 0; // Static architecture only.
@@ -273,7 +288,7 @@ public static partial class LighthouseLevel
         Decor("Flame",keeper.lantern,new(0,-.31f,0),new(.14f,.21f,.14f),amber);
         foreach (float y in new[] {-.2f,-.43f})
             Decor("Rim",keeper.lantern,new(0,y,0),new(.2f,.035f,.2f),iron);
-        Lamp(keeper.lantern,new(0,-.3f,.14f),new(1,.42f,.13f),3.7f,5);
+        weather.handheld = Lamp(keeper.lantern,new(0,-.3f,.14f),new(1,.42f,.13f),3.7f,5);
         return surface;
     }
 
@@ -332,7 +347,7 @@ public static partial class LighthouseLevel
         return box;
     }
 
-    static void Lamp(Transform parent, Vector3 position, Color color, float range, float intensity)
+    static Light Lamp(Transform parent, Vector3 position, Color color, float range, float intensity)
     {
         var light = new GameObject("Light").AddComponent<Light>();
         light.transform.SetParent(parent, false);
@@ -341,6 +356,7 @@ public static partial class LighthouseLevel
         light.color = color;
         light.range = range;
         light.intensity = intensity;
+        return light;
     }
 
     [MenuItem("Lighthouse/Build Windows")]

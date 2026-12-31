@@ -4,12 +4,10 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public sealed class KeeperPlayer : MonoBehaviour
 {
-    [SerializeField] float sensitivity = .095f;
     const float Standing = 1.8f, Ducking = 1.05f;
     CharacterController body;
     Transform eyes;
     float pitch, vertical;
-    bool paused;
     Vector3 spawn;
     float stride;
     public Transform creakyBoard;
@@ -32,45 +30,15 @@ public sealed class KeeperPlayer : MonoBehaviour
         interaction = GetComponent<QuartersInteraction>();
         body = GetComponent<CharacterController>();
         eyes = GetComponentInChildren<Camera>().transform;
-        Pause(false);
     }
-
-    void Pause(bool value)
-    {
-        paused = value;
-        Time.timeScale = value ? 0 : 1;
-        Cursor.lockState = value ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = value;
-    }
-
-    void OnApplicationFocus(bool focused)
-    {
-        if (!focused && !Finished) Pause(true);
-    }
-
-    void OnDisable()
-    {
-        Time.timeScale = 1;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
-
-    bool Finished => interaction && interaction.run && interaction.run.Ended;
 
     void Update()
     {
-        if (Finished) return;
+        if (Time.timeScale == 0 || (interaction && interaction.Hidden)) return;
         var keys = Keyboard.current;
         var mouse = Mouse.current;
         if (keys == null || mouse == null) return;
-        if (keys.escapeKey.wasPressedThisFrame)
-        {
-            Pause(!paused);
-            return;
-        }
-        if (paused || (interaction && interaction.Hidden)) return;
-
-        Vector2 look = mouse.delta.ReadValue() * sensitivity;
+        Vector2 look = mouse.delta.ReadValue() * LighthouseMenu.Sensitivity;
         transform.Rotate(0, look.x, 0);
         pitch = Mathf.Clamp(pitch - look.y, -85, 85);
         eyes.localRotation = Quaternion.Euler(pitch, 0, 0);
@@ -107,22 +75,6 @@ public sealed class KeeperPlayer : MonoBehaviour
                 Mathf.Abs(p.x - creakyBoard.position.x) < 1.15f)
                 LighthouseNoise.Emit(p, LighthouseNoise.Kind.Creak);
             else if (!low) LighthouseNoise.Emit(p, LighthouseNoise.Kind.Step);
-        }
-    }
-
-    void OnGUI()
-    {
-        if (!paused) return;
-        float x = Screen.width / 2f - 120, y = Screen.height / 2f - 65;
-        GUI.Box(new Rect(x, y, 240, 130), "Смотритель маяка  /  Пауза");
-        if (GUI.Button(new Rect(x + 20, y + 34, 200, 34), "Продолжить (Esc)")) Pause(false);
-        if (GUI.Button(new Rect(x + 20, y + 78, 200, 34), "Выйти"))
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
         }
     }
 }
