@@ -18,6 +18,7 @@ public sealed class LighthouseMenu : MonoBehaviour
     static readonly Color Gold = new(1,.75f,.39f);
     static readonly Color Mist = new(.7f,.83f,.83f);
     static readonly Color Ink = new(.03f,.085f,.1f);
+    public static bool Explore { get; private set; }
     static bool replay;
     Page page, parent;
     GUIStyle text;
@@ -26,7 +27,7 @@ public sealed class LighthouseMenu : MonoBehaviour
     bool won;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ClearReplay() => replay = false;
+    static void ClearReplay() { replay = false; Explore = false; }
 
     void Awake()
     {
@@ -104,6 +105,7 @@ public sealed class LighthouseMenu : MonoBehaviour
     {
         Save();
         replay = start;
+        if (!start) Explore = false;
         SceneManager.LoadScene(gameObject.scene.name);
     }
 
@@ -165,10 +167,11 @@ public sealed class LighthouseMenu : MonoBehaviour
                 string danger = Difficulty==0 ? "Слабый слух, медленная погоня" :
                     Difficulty==1 ? "Обычный слух и скорость" : "Острый слух, быстрая погоня";
                 Label($"{Minutes} мин. до прилива   ·   {danger}",380,15,Mist);
-                if (Button("Начать игру",446,true)) Switch(Page.Play);
-                if (Button("Настройки",500)) Switch(Page.Settings);
-                if (Button("Как играть",554)) Switch(Page.Guide);
-                if (Button("Выйти",608)) Quit();
+                if (Button("Начать игру",428,true)) { Explore=false; Switch(Page.Play); }
+                if (Button("Осмотр дома   ·   без врага и прилива",480)) { Explore=true; Switch(Page.Play); }
+                if (Button("Настройки",532)) Switch(Page.Settings);
+                if (Button("Как играть",584)) Switch(Page.Guide);
+                if (Button("Выйти",636)) Quit();
                 break;
             case Page.Pause:
                 Heading("СМОТРИТЕЛЬ МАЯКА     /     " + Modes[Difficulty],"Пауза");
@@ -193,7 +196,7 @@ public sealed class LighthouseMenu : MonoBehaviour
                 Heading("СМОТРИТЕЛЬ МАЯКА","Как играть");
                 Label("Поверните красный вентиль в подвале. Лестница ведёт в маяк, водоотвод — в мастерскую. Почините лодку или зажгите маяк.",218,18,Color.white,444,103);
                 Label("Смотритель видит и слышит вас. Прилив растёт сам. Поимка поднимает воду до следующей отметки. На третьей вы погибнете.",320,18,Mist,444,100);
-                Label("WASD    Ходьба       Ctrl    Присесть\nE    Предметы, двери, шкаф, люк\nЛКМ    Установить деталь или ударить в колокол\nG    Бросить       F    Фонарь       Tab    Журнал",429,17,Color.white,490,112);
+                Label("WASD    Ходьба       Ctrl    Присесть\nE    Предметы, двери, шкаф, люк\nЛКМ    Установить деталь или ударить в колокол\nG    Бросить       F    Свет       Tab    Журнал      M    План",429,17,Color.white,490,112);
                 if (Button("Назад",583,true)) Back();
                 break;
             case Page.Ending:

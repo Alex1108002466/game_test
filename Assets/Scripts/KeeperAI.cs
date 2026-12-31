@@ -14,6 +14,7 @@ public sealed class KeeperAI : MonoBehaviour
     public Transform leftLeg, rightLeg, lantern;
     public Vector3[] route;
     public KeeperStrike strike;
+    Transform searchCabinet;
     NavMeshAgent agent;
     Camera eyes;
     bool sees, attacking, firstDrop = true;
@@ -113,7 +114,18 @@ public sealed class KeeperAI : MonoBehaviour
         deadline = Time.time + 7;
         nextScan = 0;
         // Decide from the noise location alone, regardless of occupancy.
-        inspecting = Vector3.Distance(lastSound, cabinetFront) < 4.5f && Random.value < .45f;
+        float nearest = 4.5f;
+        searchCabinet = null;
+        foreach (var cabinet in player.cabinets)
+        {
+            Vector3 front = cabinet.TransformPoint(new Vector3(0,0,1.95f));
+            float d = Vector3.Distance(lastSound,front);
+            if (d>=nearest || Mathf.Abs(lastSound.y-front.y)>2) continue;
+            nearest = d;
+            cabinetFront = front;
+            searchCabinet = cabinet;
+        }
+        inspecting = searchCabinet && Random.value < .45f;
         if (inspecting) MoveTo(cabinetFront);
     }
 
@@ -159,6 +171,11 @@ public sealed class KeeperAI : MonoBehaviour
     void Update()
     {
         if (Time.timeScale == 0 || attacking) return;
+        if (LighthouseMenu.Explore)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
         if (!agent.enabled || !agent.isOnNavMesh)
         {
             if (Time.unscaledTime >= retry) RestoreAgent();
@@ -208,7 +225,7 @@ public sealed class KeeperAI : MonoBehaviour
         {
             if (inspecting && Vector3.Distance(transform.position, cabinetFront) < .65f)
             {
-                if (player.Hidden) { StartCoroutine(Catch()); return; }
+                if (player.Hidden && player.wardrobe == searchCabinet) { StartCoroutine(Catch()); return; }
                 inspecting = false;
             }
             if (Time.time >= deadline) Patrol();
@@ -244,7 +261,7 @@ public sealed class KeeperAI : MonoBehaviour
 
     void OnGUI()
     {
-        if (Time.timeScale == 0 || attacking || !agent || !agent.enabled || !agent.isOnNavMesh) return;
+        if (Time.timeScale == 0 || HousePlan.Open || attacking || !agent || !agent.enabled || !agent.isOnNavMesh) return;
         if (Time.time < grace && catches>0)
             GUI.Box(new Rect(Screen.width/2f-175,60,350,40), $"Смотритель поймал вас  ·  Поимок: {catches}");
         if (debug)

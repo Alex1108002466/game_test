@@ -6,6 +6,7 @@ public sealed class QuartersInteraction : MonoBehaviour
 {
     public StormRun run;
     public Transform bell;
+    public Transform[] cabinets;
     public Transform wardrobe;
     public Transform peephole;
     public bool Hidden { get; private set; }
@@ -114,8 +115,11 @@ public sealed class QuartersInteraction : MonoBehaviour
                 if (use) LighthouseNoise.Emit(bell.position, LighthouseNoise.Kind.Bell);
                 return;
             }
-            if (hit.transform.IsChildOf(wardrobe))
+            foreach (var cabinet in cabinets)
             {
+                if (!hit.transform.IsChildOf(cabinet)) continue;
+                wardrobe = cabinet;
+                peephole = cabinet.Find("Peephole");
                 prompt = "E  ·  Спрятаться в шкафу";
                 if (interact) Hide(true);
                 return;
@@ -135,7 +139,7 @@ public sealed class QuartersInteraction : MonoBehaviour
 
     void OnGUI()
     {
-        if (Captured || Time.timeScale == 0) return;
+        if (Captured || HousePlan.Open || Time.timeScale == 0) return;
         label ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
         float x = Screen.width * .5f, y = Screen.height * .5f;
         if (Hidden)

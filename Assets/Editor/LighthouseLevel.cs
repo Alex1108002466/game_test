@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 public static partial class LighthouseLevel
 {
     const string Dir = "Assets/Generated/";
-    const string Level = Dir + "Breakwater.unity";
+    const string Level = Dir + "CapeHouse.unity";
 
     // A project extracted from source has no generated scene. Keep old Quarters
     // intact and only take over a clean, untitled startup or legacy scene.
@@ -28,7 +28,7 @@ public static partial class LighthouseLevel
             UnityEngine.SceneManagement.SceneManager.sceneCount != 1) return;
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         if (!scene.isLoaded || scene.isDirty ||
-            (scene.path != "" && scene.path != Dir + "Quarters.unity" && scene.path != Dir + "Watch.unity")) return;
+            (scene.path != "" && scene.path != Dir + "Quarters.unity" && scene.path != Dir + "Watch.unity" && scene.path != Dir + "Breakwater.unity")) return;
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level)) EditorSceneManager.OpenScene(Level);
         else BuildLevel();
     }
@@ -44,7 +44,7 @@ public static partial class LighthouseLevel
         if (!Application.isBatchMode)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level) &&
-                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Breakwater и её материалы?", "Создать", "Отмена")) return;
+                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену CapeHouse и её материалы?", "Создать", "Отмена")) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         }
         var illustration = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/CoastImage.bytes");
@@ -87,22 +87,8 @@ public static partial class LighthouseLevel
         ExtraRooms(iron,pine,sea,plaster,amber,glass);
         BuildAnnex(iron,pine,wood,sea,glass,amber,plaster);
 
-        for (int i = 1; i < 16; i++)
-        {
-            if (i==8) continue;
-            var wall = new GameObject("Sector " + i).transform;
-            wall.rotation = Quaternion.Euler(0, i * 22.5f, 0);
-            Box("Masonry", wall, new(0,1.75f,6), new(2.5f,3.5f,.3f), plaster);
-            Box("Panelling", wall, new(0,.47f,5.8f), new(2.36f,.94f,.12f), sea);
-            Box("Trim", wall, new(0,.96f,5.78f), new(2.36f,.09f,.18f), wood);
-            Box("Rib", wall, new(1.13f,1.73f,5.73f), new(.15f,3.46f,.19f), iron);
-            if (i%4 != 0) continue;
-            Box("Frame", wall, new(0,1.95f,5.77f), new(1.36f,1.62f,.16f), iron);
-            Box("Window", wall, new(0,1.95f,5.67f), new(1.18f,1.42f,.06f), glass);
-            Box("Vertical", wall, new(0,1.95f,5.61f), new(.065f,1.45f,.08f), iron);
-            Box("Horizontal", wall, new(0,1.95f,5.61f), new(1.2f,.065f,.08f), iron);
-            Lamp(wall, new(0,2,5.2f), new(.42f,.73f,1), 4.8f, 3);
-        }
+        var doors = new SlidingDoor[6];
+        House(iron,wood,pine,sea,cloth,amber,glass,doors);
 
         // Two side routes stay open. The central passage has 1.25 m clearance.
         foreach (int side in new[] {-1,1})
@@ -116,14 +102,6 @@ public static partial class LighthouseLevel
         }
         Box("Lintel", null, new(0,2.35f,0), new(1.8f,2.2f,.35f), wood);
         Box("Low beam", null, new(0,1.36f,0), new(2,.22f,.48f), pine);
-        Box("Bunk", null, new(-2.6f,.28f,2.65f), new(1.3f,.56f,2.4f), wood);
-        Box("Mattress", null, new(-2.6f,.65f,2.65f), new(1.22f,.18f,2.3f), cloth);
-        Box("Blanket", null, new(-2.6f,.77f,2.2f), new(1.25f,.09f,1.44f), sea);
-        Box("Pillow", null, new(-2.6f,.8f,3.42f), new(.9f,.16f,.46f), cloth);
-        Box("Desk", null, new(2.4f,.86f,3), new(2,.12f,1), pine);
-        foreach (float x in new[] {1.55f,3.25f})
-            Box("Support", null, new(x,.4f,3), new(.14f,.8f,.9f), wood);
-        Decor("Chart", null, new(2.4f,.93f,3), new(.9f,.015f,.58f), cloth).Rotate(0,12,0);
         for (int i=0; i<3; i++)
         {
             Vector3 p = new(2.6f + (i%2)*.94f, .45f + (i/2)*.9f,-2.4f);
@@ -153,7 +131,7 @@ public static partial class LighthouseLevel
         cam.GetUniversalAdditionalCameraData();
         player.AddComponent<KeeperPlayer>().creakyBoard =
             Decor("Loose boards",null,new(0,.009f,-1.65f),new(2.3f,.01f,1.1f),wood);
-        var doors = new SlidingDoor[2];
+
         var actions = player.AddComponent<QuartersInteraction>();
         var brass = Paint("Brass", "F0B747", true);
         foreach (int side in new[] {-1,1})
@@ -202,6 +180,16 @@ public static partial class LighthouseLevel
         actions.peephole.SetParent(cabinet,false);
         actions.peephole.localPosition = new(0,1.635f,.1f);
 
+        actions.cabinets = new Transform[5];
+        actions.cabinets[0]=cabinet;
+        int n=1;
+        foreach (var spot in new Vector3[] {new(-7,0,-6.27f),new(10.98f,0,6.26f),
+            new(-8.6f,H,6.26f),new(7,H,-6.26f)})
+        {
+            var copy = Object.Instantiate(cabinet,spot,Quaternion.Euler(0,spot.z>0 ? 180 : 0,0));
+            actions.cabinets[n++]=copy;
+        }
+
         var key = Prop("Key", new(2.6f,1.95f,-2.4f));
         key.isKey = true;
         key.GetComponent<BoxCollider>().size = new(.16f,.065f,.29f);
@@ -209,7 +197,7 @@ public static partial class LighthouseLevel
         Decor("Tooth",key.transform,new(.04f,0,.1f),new(.09f,.05f,.05f),brass);
         Decor("Bow",key.transform,new(0,0,-.09f),new(.145f,.06f,.09f),brass);
 
-        var torch = Prop("Flashlight",new(2.4f,1.08f,2.8f));
+        var torch = Prop("Flashlight",new(8.1f,1.12f,2.8f));
         Decor("Grip",torch.transform,Vector3.zero,new(.105f,.105f,.26f),iron);
         Decor("Lens",torch.transform,new(0,0,.122f),new(.15f,.15f,.035f),glass);
         Decor("Band",torch.transform,new(0,0,.08f),new(.14f,.14f,.05f),pine);
@@ -232,6 +220,7 @@ public static partial class LighthouseLevel
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
         actions.run.lid = trap;
         BuildDrain(actions.run,iron,pine,amber,sea);
+        player.AddComponent<HousePlan>();
         var menu = player.AddComponent<LighthouseMenu>();
         menu.imageFile = illustration;
         var weather = player.AddComponent<StormWeather>();
@@ -265,7 +254,7 @@ public static partial class LighthouseLevel
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("Breakwater — уровень создан");
+        Debug.Log("CapeHouse — уровень создан");
     }
 
     static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
@@ -291,10 +280,15 @@ public static partial class LighthouseLevel
         keeper.surface = surface;
         keeper.doors = doors;
         keeper.player = player;
-        keeper.route = new Vector3[] { new(-3.9f,0,-1.15f), new(-3.9f,0,1.3f), new(3.2f,0,1.3f),
-            new(-3.9f,0,-1.15f), new(1.45f,0,-1.65f), new(-1.3f,0,-3.6f),
-            new(-3.9f,0,-1.15f), new(0,0,-4), new(0,0,-14), new(0,0,-17), new(0,0,-4), new(0,0,4), new(0,H,0), new(0,2*H,2),
-            new(-2.4f,2*H,-1), new(0,H,3), new(0,0,4) };
+        keeper.route = new Vector3[] {
+            new(-3.9f,0,-1.15f),new(-3.9f,0,1.3f),new(-6.8f,0,4.7f),
+            new(-8.9f,0,1.5f),new(-8.9f,0,-1.2f),new(-13.65f,0,-4.8f),
+            new(-13.65f,H,4.8f),new(-5,H,4.55f),new(0,H,5.25f),
+            new(0,2*H,2),new(-2.4f,2*H,-1),new(0,H,5.25f),
+            new(6.6f,H,4.6f),new(9,H,1.4f),new(11,H,-1.5f),
+            new(13.65f,H,-4.8f),new(13.65f,0,4.8f),new(9,0,1.4f),
+            new(9,0,-1.4f),new(5,0,-4.6f),new(0,0,-14),new(0,0,-17),new(0,0,-4)
+        };
         var coat = Paint("Raincoat", "514932");
         var skin = Paint("Wax", "9C856C");
         Transform Joint(string name, Vector3 pos)

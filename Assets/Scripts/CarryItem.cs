@@ -77,7 +77,7 @@ public sealed class CarryItem : MonoBehaviour
             owner = null;
         }
         Vector3 p = body.position;
-        if (Time.time >= recallAt || p.y < -4 || p.y > 11 || Mathf.Abs(p.x)>6.2f ||
+        if (Time.time >= recallAt || p.y < -4 || p.y > 11 || Mathf.Abs(p.x)>15.1f ||
             p.z < -20.2f || p.z > 16.5f) SetHome(home);
     }
 }

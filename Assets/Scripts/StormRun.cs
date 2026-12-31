@@ -16,7 +16,7 @@ public sealed class StormRun : MonoBehaviour
     public Vector3[] sockets;
     public GameObject[] repairs;
     public static readonly string[] Names = { "Складное весло", "Заплатка", "Ключ от сарая", "Линза", "Керосин", "Спички" };
-    public static readonly string[] Floors = { "Подвал", "Жилой этаж", "Штурманская", "Фонарная" };
+    public static readonly string[] Floors = { "Подвал", "Холл", "Галерея", "Фонарная" };
     readonly bool[] installed = new bool[6];
     // A unit is one full band. Captures consume the next still-dry mark.
     double bands;
@@ -116,6 +116,11 @@ public sealed class StormRun : MonoBehaviour
     void Update()
     {
         if (Ended || player.Captured || Time.timeScale == 0) return;
+        if (LighthouseMenu.Explore)
+        {
+            if (Sealed) { Sealed=false; opening=1; SetGates(); }
+            return;
+        }
         if (!Sealed && opening<1)
         {
             opening = Mathf.Min(1,opening+Time.deltaTime/1.35f);
@@ -126,32 +131,32 @@ public sealed class StormRun : MonoBehaviour
         Flooded();
     }
 
-    static string Floor(Vector3 point)
-    {
-        if (point.z < -6.8f)
-            return point.y < -2 ? "Водоотвод" : point.z < -12 ? "Мастерская" : "Мостик";
-        return Floors[Mathf.Clamp(Mathf.RoundToInt(point.y/Storey)+1,0,3)];
-    }
+    static string Floor(Vector3 point) => HousePlan.Room(point);
 
     void OnGUI()
     {
         float mid = Screen.width*.5f, top = Screen.height*.5f;
-        if (player.Captured || Time.timeScale == 0) return;
+        if (HousePlan.Open || player.Captured || Time.timeScale == 0) return;
         int s = Mathf.CeilToInt(Duration*(1-(float)bands/3));
         float x = Screen.width-312;
         Vector3 p = transform.position;
-        GUI.Box(new Rect(x,12,300,72),
-            $"{Floor(p)}    ·    {s/60:00}:{s%60:00}    ·    Tab  Журнал\nЗатопление    {(int)bands} / 3");
-        for (int i=0;i<3;i++)
+        if (LighthouseMenu.Explore)
+            GUI.Box(new Rect(x,12,300,51),$"Осмотр   ·   {Floor(p)}\nM  План дома     Tab  Журнал");
+        else
         {
-            float left = x+10+i*95;
-            GUI.color = new Color(.22f,.30f,.32f);
-            GUI.DrawTexture(new Rect(left,62,90,12),Texture2D.whiteTexture);
-            float fraction = Mathf.Clamp01((float)bands-i);
-            GUI.color = i==2 ? new Color(1,.34f,.18f) : new Color(.18f,.76f,.91f);
-            if (fraction>0) GUI.DrawTexture(new Rect(left,62,90*fraction,12),Texture2D.whiteTexture);
+            GUI.Box(new Rect(x,12,300,72),
+                $"{Floor(p)}    ·    {s/60:00}:{s%60:00}    ·    M  План\nЗатопление    {(int)bands} / 3    ·    Tab  Журнал");
+            for (int i=0;i<3;i++)
+            {
+                float left = x+10+i*95;
+                GUI.color = new Color(.22f,.30f,.32f);
+                GUI.DrawTexture(new Rect(left,62,90,12),Texture2D.whiteTexture);
+                float fraction = Mathf.Clamp01((float)bands-i);
+                GUI.color = i==2 ? new Color(1,.34f,.18f) : new Color(.18f,.76f,.91f);
+                if (fraction>0) GUI.DrawTexture(new Rect(left,62,90*fraction,12),Texture2D.whiteTexture);
+            }
+            GUI.color = Color.white;
         }
-        GUI.color = Color.white;
         if (LighthouseMenu.Hints && p.y < -2 && p.z > -13 && p.z < 5.85f)
         {
             string hint = Sealed ? "Найдите красный вентиль у решётки и нажмите E" :

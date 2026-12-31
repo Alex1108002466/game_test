@@ -62,11 +62,11 @@ public static partial class LighthouseLevel
         Material amber,Material glass)
     {
         Stairwell(iron,pine,sea,amber);
-        foreach (int level in new[] {-1,1,2})
+        foreach (int level in new[] {-1,2})
         {
             var room = new GameObject(StormRun.Floors[level+1]).transform;
             room.position = Vector3.up*(level*H);
-            Box("Floor",room,new(0,-.12f,0),new(14,.24f,14),level==1 ? pine : iron);
+            Box("Floor",room,new(0,-.12f,0),new(14,.24f,14),iron);
             if (level==2) Box("Roof",room,new(0,3.58f,0),new(14,.24f,14),iron);
             for (int i=1; i<16; i++)
             {
@@ -76,15 +76,15 @@ public static partial class LighthouseLevel
                 sector.localRotation = Quaternion.Euler(0,22.5f*i,0);
                 Box("Wall",sector,new(0,1.74f,6),new(2.5f,3.5f,.3f),level<0 ? sea : plaster);
                 Box("Beam",sector,new(1.13f,1.74f,5.72f),new(.14f,3.48f,.18f),iron);
-                if (level==2 || (level==1 && i%4==0))
+                if (level==2)
                 {
                     Box("Window",sector,new(0,2.14f,5.8f),new(2.1f,1.8f,.14f),glass);
                     Box("Rail",sector,new(0,1.76f,5.68f),new(2.34f,.08f,.1f),iron);
                 }
                 if (i%4==2)
                 {
-                    Decor("Lamp",sector,new(0,2.72f,4.6f),new(.32f,.45f,.32f),level==1 ? amber : glass);
-                    Lamp(sector,new(0,2.47f,4.35f),level==1 ? new Color(1,.58f,.32f) : new Color(.56f,.8f,1),7,6);
+                    Decor("Lamp",sector,new(0,2.72f,4.6f),new(.32f,.45f,.32f),glass);
+                    Lamp(sector,new(0,2.47f,4.35f),new Color(.56f,.8f,1),7,6);
                 }
             }
             if (level==-1)
@@ -94,21 +94,6 @@ public static partial class LighthouseLevel
                     Box("Pump",room,new(i*1.16f,1,-4.58f),new(1.2f,2,.8f),iron);
                     Box("Pipe",room,new(i*1.16f,2.66f,-4.58f),new(.34f,1.6f,.34f),pine);
                     Decor("Gauge",room,new(i*1.16f,1.57f,-4.16f),new(.45f,.25f,.05f),amber);
-                }
-            }
-            if (level==1)
-            {
-                Box("Chart table",room,new(2.82f,.47f,-1.7f),new(2.4f,.94f,1.44f),pine);
-                Decor("Navigation chart",room,new(2.82f,.95f,-1.7f),new(1.95f,.02f,1.12f),plaster);
-                for (int mark=0;mark<9;mark++)
-                    Decor("Bearing",room,new(2.1f+.17f*mark,.968f,-1.7f+.28f*Mathf.Sin(mark)),
-                        new(.1f,.014f,.04f),iron);
-                for (int j=0;j<4;j++)
-                    Box("Shelf",room,new(0,.35f+j*.72f,-4.62f),new(4.6f,.13f,.72f),pine);
-                foreach (float x in new[] {-2.15f,0,2.15f})
-                {
-                    Box("Support",room,new(x,1.5f,-4.62f),new(.14f,3,.72f),iron);
-                    Box("Tool case",room,new(x*.72f,.7f,-4.6f),new(1,.53f,.6f),sea);
                 }
             }
         }
@@ -135,6 +120,21 @@ public static partial class LighthouseLevel
                     throw new System.Exception("Нет пути от старта к " + position);
             }
             Reach(keeperStart);
+            foreach (int side in new[]{-1,1})
+            {
+                Reach(new(side*13.7f,0,side*4.8f));
+                Reach(new(side*13.7f,H,-side*4.8f));
+                for (int level=0;level<2;level++)
+                {
+                    Reach(new(side*9,H*level,1.4f));
+                    Reach(new(side*9,H*level,-1.35f));
+                    Vector3 feet = new(side*11.135f,H*level,0);
+                    if (Physics.CheckBox(feet+Vector3.up*.56f,new(.32f,.51f,.7f),
+                        Quaternion.identity,1,QueryTriggerInteraction.Ignore) ||
+                        !Physics.Raycast(feet+Vector3.up*.1f,Vector3.up,1.6f,1))
+                        throw new System.Exception("Проверьте лаз в боковом крыле.");
+                }
+            }
             Reach(new(1.25f,-H,0));
             Reach(new(0,2*H,1.9f));
             Reach(new(0,-H,2.6f));
@@ -220,13 +220,14 @@ public static partial class LighthouseLevel
 
         run.sockets = new Vector3[6];
         run.parts = new CarryItem[6];
-        int[] floors = { -1,0,0,0,1,2 };
+        Vector3[] locations = {
+            new(-11,0,1.8f), new(10.65f,0,-4.65f), new(2.5f,0,-16.3f),
+            new(-10.6f,H,-5.7f), new(10.65f,H,4.5f), new(-2.5f,2*H,3.28f)
+        };
         var red = Paint("SafetyRed","B23E24");
         for (int i=0;i<6;i++)
         {
-            int floor = floors[i];
-            float x = i%2==0 ? -2.5f : 2.5f;
-            Vector3 p = new(x,H*floor, i==1 ? -3.84f : i==2 || i==3 ? -16.3f : 3.28f);
+            Vector3 p = locations[i];
             Box("Supplies",null,p+Vector3.up*.62f,new(1.24f,1.24f,.84f),iron);
             Box("Red rim",null,p+Vector3.up*1.26f,new(1.28f,.06f,.88f),red);
             run.sockets[i] = p+Vector3.up*1.39f;

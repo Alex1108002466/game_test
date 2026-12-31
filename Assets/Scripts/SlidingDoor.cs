@@ -9,7 +9,7 @@ public sealed class SlidingDoor : MonoBehaviour
 
     public bool WaitForPassage(Vector3 position)
     {
-        if (locked || Mathf.Abs(position.y) > 1 || Mathf.Abs(position.x - closed.x) > 1.05f ||
+        if (locked || Mathf.Abs(position.y - (closed.y-1.15f)) > 1 || Mathf.Abs(position.x - closed.x) > 1.05f ||
             Mathf.Abs(position.z - closed.z) > 1.15f) return false;
         opening = true;
         return (transform.position - closed).sqrMagnitude < 1.4f * 1.4f;
@@ -39,7 +39,8 @@ public sealed class SlidingDoor : MonoBehaviour
             2.1f * Time.deltaTime);
         if (next == transform.position) return;
         // The player is on Ignore Raycast. Reopen if somebody blocks the doorway.
-        Vector3 edge = next + Vector3.right * (.79f * Mathf.Sign(next.x - transform.position.x));
+        float half = Mathf.Abs(closed.x)>6 ? .83f : .79f;
+        Vector3 edge = next + Vector3.right * (half * Mathf.Sign(next.x - transform.position.x));
         if (Physics.CheckBox(edge, new Vector3(.03f,1.14f,.08f), Quaternion.identity,
             1 << LayerMask.NameToLayer("Ignore Raycast"), QueryTriggerInteraction.Ignore))
         {
