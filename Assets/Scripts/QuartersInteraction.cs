@@ -50,7 +50,7 @@ public sealed class QuartersInteraction : MonoBehaviour
     {
         Captured = false;
         if (held) held.gameObject.SetActive(true);
-        GetComponent<KeeperPlayer>().ReturnToStart();
+
     }
 
     void LateUpdate()
@@ -78,10 +78,17 @@ public sealed class QuartersInteraction : MonoBehaviour
         if (Physics.Raycast(eyes.position, eyes.forward, out var hit, 2.6f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
+            if (!run.CanPass && (hit.transform.IsChildOf(run.stairGate) || hit.transform.IsChildOf(run.drainGate)))
+            {
+                prompt = "Решётка заперта  ·  Найдите красный вентиль";
+                return;
+            }
             var station = hit.collider.GetComponentInParent<TowerStation>();
             if (station)
             {
-                if (station.type == TowerStation.Type.Hatch)
+                if (station.type == TowerStation.Type.Valve)
+                    prompt = run.Valve(interact);
+                else if (station.type == TowerStation.Type.Hatch)
                 {
                     prompt = "E  ·  Люк  ·  " + station.destination;
                     if (interact)

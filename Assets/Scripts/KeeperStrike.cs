@@ -101,13 +101,89 @@ public sealed class KeeperStrike : MonoBehaviour
         Walk(0);
     }
 
-    public IEnumerator Reveal()
+    // The fall is filmed in the real shaft. The player collider stays on the
+    // basement floor until the standing camera is handed back to the controller.
+    public IEnumerator Drop(QuartersInteraction player, NavMeshAgent agent, bool introductory)
     {
-        while (fade>0)
+        Active = true;
+        fade = 1;
+        if (introductory) player.BeginCapture();
+        agent.isStopped = true;
+        agent.ResetPath();
+        agent.updateRotation = false;
+        agent.Warp(new Vector3(0,0,3.98f));
+        transform.rotation = Quaternion.Euler(0,180,0);
+        var run = player.run;
+        run.Seal(introductory);
+        var landing = new Vector3(0,-StormRun.Storey+.03f,StormRun.LandingZ);
+        player.GetComponent<KeeperPlayer>().Relocate(landing);
+        var camera = player.GetComponentInChildren<Camera>();
+        var eyes = camera.transform;
+        var fov = camera.fieldOfView;
+        camera.fieldOfView = 86;
+        run.lid.localRotation = Quaternion.Euler(0,0,93);
+        bat.gameObject.SetActive(false);
+        bool slam = false, impact = false;
+        float startY = 1.06f;
+        float bottom = Mathf.Max(landing.y+.2f,run.water.position.y+.1f);
+        float flight = Mathf.Sqrt((startY-bottom)/4.905f);
+        float hit = .9f+flight;
+        for (float t=0;t<hit+1.24f;t+=Time.deltaTime)
         {
-            fade = Mathf.MoveTowards(fade,0,Time.deltaTime*2.3f);
+            float push = Mathf.SmoothStep(0,1,(t-.52f)/.38f);
+            float fallTime = Mathf.Clamp(t-.9f,0,flight);
+            float turn = fallTime/flight;
+            float close = Mathf.SmoothStep(0,1,(t-hit-.01f)/.52f);
+            run.lid.localRotation = Quaternion.Euler(0,0,93*(1-close));
+            float lean = 18+push*18-14*turn+18*close;
+            torso.localRotation = Quaternion.Euler(lean,0,0);
+            torso.localPosition = Vector3.up*.92f-torso.localRotation*(Vector3.up*.92f);
+            shoulder.localRotation = Quaternion.Euler(-118+push*43+turn*48,0,0);
+            elbow.localRotation = Quaternion.Euler(-28+push*23,0,0);
+            eyes.position = new Vector3(.1f*(1-push),startY-4.905f*fallTime*fallTime,
+                StormRun.LandingZ+.53f*(1-push));
+            eyes.rotation = Quaternion.Euler(-25-52*turn,0,5-27*turn);
+            fade = 1-Mathf.SmoothStep(0,1,t/.36f);
+            if (t>=hit)
+            {
+                if (!impact)
+                {
+                    impact=true;
+                    LighthouseNoise.Emit(eyes.position,introductory ? LighthouseNoise.Kind.Strike : LighthouseNoise.Kind.Splash);
+                }
+                float elapsed = t-hit;
+                eyes.position += Vector3.up*(Mathf.Sin(elapsed*23)*.055f*Mathf.Exp(-elapsed*7));
+                fade = Mathf.SmoothStep(0,1,(elapsed-.53f)/.43f);
+            }
+            if (!slam && close>=.99f)
+            {
+                slam=true;
+                LighthouseNoise.Emit(run.lid.position,LighthouseNoise.Kind.Door);
+            }
             yield return null;
         }
+        run.lid.localRotation = Quaternion.identity;
+        torso.localPosition = Vector3.zero;
+        bat.gameObject.SetActive(true);
+        agent.updateRotation = true;
+        Active = false;
+        Walk(0);
+        fade = 1;
+        if (run.Flooded()) yield break;
+        // A short blackout after landing, then a first-person rise out of the water.
+        for (float t=0;t<1.88f;t+=Time.deltaTime)
+        {
+            float up = Mathf.SmoothStep(0,1,(t-.34f)/1.54f);
+            fade = 1-Mathf.SmoothStep(0,1,t/.62f);
+            eyes.localPosition = Vector3.up*Mathf.Lerp(bottom-landing.y,1.64f,up);
+            eyes.localRotation = Quaternion.Euler(Mathf.Lerp(-70,0,up)+12*Mathf.Sin(up*Mathf.PI),0,-36*(1-up));
+            camera.fieldOfView = Mathf.Lerp(86,fov,up);
+            yield return null;
+        }
+        fade = 0;
+        camera.fieldOfView = fov;
+        eyes.localPosition = Vector3.up*1.64f;
+        eyes.localRotation = Quaternion.identity;
     }
 
     void OnGUI()

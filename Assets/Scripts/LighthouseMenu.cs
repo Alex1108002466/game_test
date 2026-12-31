@@ -5,7 +5,8 @@ using UnityEngine.SceneManagement;
 public sealed class LighthouseMenu : MonoBehaviour
 {
     enum Page { Main, Play, Pause, Settings, Guide, Ending }
-    public Texture2D coast;
+    public TextAsset imageFile;
+    Texture2D coast;
     public static int Difficulty { get; private set; }
     public static float Sensitivity { get; private set; }
     public static bool Hints { get; private set; }
@@ -29,7 +30,11 @@ public sealed class LighthouseMenu : MonoBehaviour
 
     void Awake()
     {
-        if (!coast) coast = Resources.Load<Texture2D>("Coast");
+        if (!imageFile) imageFile = Resources.Load<TextAsset>("CoastImage");
+        coast = new Texture2D(2,2,TextureFormat.RGBA32,false,false);
+        if (!imageFile || !ImageConversion.LoadImage(coast,imageFile.bytes,true))
+            Debug.LogError("Не удалось прочитать CoastImage.bytes");
+        coast.wrapMode = TextureWrapMode.Clamp;
         Difficulty = Mathf.Clamp(PlayerPrefs.GetInt("mode",1),0,2);
         AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("volume",.8f));
         Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("look",.095f),.025f,.25f);
@@ -71,6 +76,8 @@ public sealed class LighthouseMenu : MonoBehaviour
     {
         if (!focus && page == Page.Play) Switch(Page.Pause);
     }
+
+    void OnDestroy() { if (coast) Destroy(coast); }
 
     void OnDisable()
     {
@@ -137,22 +144,15 @@ public sealed class LighthouseMenu : MonoBehaviour
         if (page == Page.Play) return;
         text ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = true };
         var old = GUI.matrix;
+        // Paint the PNG in physical screen space before transforming the controls.
+        // Never paint a full-screen colour layer on top of the illustration.
+        GUI.color = Color.white;
+        if (page != Page.Pause)
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),coast,ScaleMode.StretchToFill,false);
+        else Fill(new Rect(0,0,Screen.width,Screen.height),new Color(.01f,.045f,.055f,.87f));
         float scale = Mathf.Min(Screen.width/980f,Screen.height/720f);
-        float w = Screen.width/scale, h = Screen.height/scale;
-        left = w*.078f;
-        GUI.matrix = Matrix4x4.TRS(new Vector3(0,(h-720)*scale/2,0),Quaternion.identity,Vector3.one*scale);
-        Rect frame = new(0,(720-h)/2,w,h);
-        if (page!=Page.Pause)
-        {
-            Fill(frame,Ink);
-            if (coast)
-            {
-                float width = h*coast.width/coast.height;
-                GUI.DrawTexture(new Rect(w-width,frame.y,width,h),coast,ScaleMode.StretchToFill);
-            }
-            Fill(frame,new Color(0,.02f,.03f,page==Page.Main ? .09f : .45f));
-        }
-        else Fill(frame,new Color(.01f,.045f,.055f,.87f));
+        left = Screen.width/scale*.078f;
+        GUI.matrix = Matrix4x4.TRS(new Vector3(0,(Screen.height-720*scale)/2,0),Quaternion.identity,Vector3.one*scale);
 
         switch(page)
         {
@@ -191,8 +191,8 @@ public sealed class LighthouseMenu : MonoBehaviour
                 break;
             case Page.Guide:
                 Heading("СМОТРИТЕЛЬ МАЯКА","Как играть");
-                Label("Почините лодку в подвале или зажгите огонь наверху. Ищите детали на красных тумбах. Лестница за низкой балкой.",218,18,Color.white,444,103);
-                Label("Смотритель видит и слышит вас. Прячьтесь за стенами, отвлекайте его шумом и избегайте удара битой. Третья поимка станет последней.",320,18,Mist,444,100);
+                Label("Поверните красный вентиль в подвале. Лестница ведёт в маяк, водоотвод — в мастерскую. Почините лодку или зажгите маяк.",218,18,Color.white,444,103);
+                Label("Смотритель видит и слышит вас. Прилив растёт сам. Поимка поднимает воду до следующей отметки. На третьей вы погибнете.",320,18,Mist,444,100);
                 Label("WASD    Ходьба       Ctrl    Присесть\nE    Предметы, двери, шкаф, люк\nЛКМ    Установить деталь или ударить в колокол\nG    Бросить       F    Фонарь       Tab    Журнал",429,17,Color.white,490,112);
                 if (Button("Назад",583,true)) Back();
                 break;

@@ -70,6 +70,7 @@ public static partial class LighthouseLevel
             if (level==2) Box("Roof",room,new(0,3.58f,0),new(14,.24f,14),iron);
             for (int i=1; i<16; i++)
             {
+                if (level==-1 && i==8) continue;
                 var sector = new GameObject("Rib " + i).transform;
                 sector.SetParent(room,false);
                 sector.localRotation = Quaternion.Euler(0,22.5f*i,0);
@@ -88,15 +89,20 @@ public static partial class LighthouseLevel
             }
             if (level==-1)
             {
-                for (int i=-1; i<=1; ++i)
+                foreach (int i in new[]{-2,2})
                 {
-                    Box("Pump",room,new(i*1.35f,1,-4.58f),new(1.2f,2,.8f),iron);
-                    Box("Pipe",room,new(i*1.35f,2.66f,-4.58f),new(.34f,1.6f,.34f),pine);
-                    Decor("Gauge",room,new(i*1.35f,1.57f,-4.16f),new(.45f,.25f,.05f),amber);
+                    Box("Pump",room,new(i*1.16f,1,-4.58f),new(1.2f,2,.8f),iron);
+                    Box("Pipe",room,new(i*1.16f,2.66f,-4.58f),new(.34f,1.6f,.34f),pine);
+                    Decor("Gauge",room,new(i*1.16f,1.57f,-4.16f),new(.45f,.25f,.05f),amber);
                 }
             }
             if (level==1)
             {
+                Box("Chart table",room,new(2.82f,.47f,-1.7f),new(2.4f,.94f,1.44f),pine);
+                Decor("Navigation chart",room,new(2.82f,.95f,-1.7f),new(1.95f,.02f,1.12f),plaster);
+                for (int mark=0;mark<9;mark++)
+                    Decor("Bearing",room,new(2.1f+.17f*mark,.968f,-1.7f+.28f*Mathf.Sin(mark)),
+                        new(.1f,.014f,.04f),iron);
                 for (int j=0;j<4;j++)
                     Box("Shelf",room,new(0,.35f+j*.72f,-4.62f),new(4.6f,.13f,.72f),pine);
                 foreach (float x in new[] {-2.15f,0,2.15f})
@@ -131,7 +137,16 @@ public static partial class LighthouseLevel
             Reach(keeperStart);
             Reach(new(1.25f,-H,0));
             Reach(new(0,2*H,1.9f));
-            foreach (int side in new[] {-1,1}) Reach(new(-2.6f,side*H,0));
+            Reach(new(0,-H,2.6f));
+            Reach(new(-1.6f,-H,3.5f));
+            Reach(new(0,0,-15));
+            Reach(new(0,0,-17.5f));
+            Reach(new(0,0,3.98f));
+            // The crawl route is intentionally below NavMesh agent clearance.
+            if (Physics.CheckBox(new Vector3(0,-H+.59f,-10),new Vector3(.34f,.54f,3.86f),
+                    Quaternion.identity,1,QueryTriggerInteraction.Ignore) ||
+                !Physics.Raycast(new Vector3(0,-H+.05f,-9),Vector3.up,1.7f,1))
+                throw new System.Exception("Проверьте высоту водоотвода и место для прохода на Ctrl.");
             for (int i=0; i<run.sockets.Length; i++)
             {
                 Vector3 point = run.sockets[i];
@@ -178,16 +193,6 @@ public static partial class LighthouseLevel
         water.renderQueue = (int)RenderQueue.Transparent;
         run.water = Decor("Flood",null,new(0,-H+.12f,0),new(13,.03f,13),water);
 
-        foreach (int side in new[] {-1,1})
-        {
-            var hatch = Station(TowerStation.Type.Hatch,new(-3.9f,side*H,0));
-            hatch.destination = StormRun.Floors[1-side];
-            hatch.exit = new(-2.6f,-side*H+.05f,0);
-            Box("Service hatch",hatch.transform,new(0,.06f,0),new(1.44f,.12f,1.44f),pine);
-            for (int i=-1;i<=1;i++)
-                Decor("Ladder",hatch.transform,new(i*.46f,.14f,0),new(.09f,.04f,1.4f),brass);
-            Box("Handle",hatch.transform,new(0,.7f,-.58f),new(.16f,1.22f,.16f),brass);
-        }
         var boat = Station(TowerStation.Type.Boat,new(2.9f,-H,0)).transform;
         Box("Keel",boat,new(0,.82f,0),new(1.55f,.65f,3.4f),pine);
         foreach (int side in new[] {-1,1})
@@ -215,13 +220,13 @@ public static partial class LighthouseLevel
 
         run.sockets = new Vector3[6];
         run.parts = new CarryItem[6];
-        int[] floors = { -1,0,1,1,2,2 };
+        int[] floors = { -1,0,0,0,1,2 };
         var red = Paint("SafetyRed","B23E24");
         for (int i=0;i<6;i++)
         {
             int floor = floors[i];
             float x = i%2==0 ? -2.5f : 2.5f;
-            Vector3 p = new(x,H*floor, i==1 ? -3.84f : 3.28f);
+            Vector3 p = new(x,H*floor, i==1 ? -3.84f : i==2 || i==3 ? -16.3f : 3.28f);
             Box("Supplies",null,p+Vector3.up*.62f,new(1.24f,1.24f,.84f),iron);
             Box("Red rim",null,p+Vector3.up*1.26f,new(1.28f,.06f,.88f),red);
             run.sockets[i] = p+Vector3.up*1.39f;

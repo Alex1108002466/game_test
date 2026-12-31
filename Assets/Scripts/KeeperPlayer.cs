@@ -8,17 +8,18 @@ public sealed class KeeperPlayer : MonoBehaviour
     CharacterController body;
     Transform eyes;
     float pitch, vertical;
-    Vector3 spawn;
     float stride;
     public Transform creakyBoard;
 
-    public void ReturnToStart() => Relocate(spawn);
     public void Relocate(Vector3 position)
     {
         body.enabled = false;
+        body.height = Standing;
+        body.center = Vector3.up * (Standing/2);
         transform.SetPositionAndRotation(position, Quaternion.identity);
         body.enabled = true;
         pitch = vertical = stride = 0;
+        eyes.localPosition = Vector3.up*1.64f;
         eyes.localRotation = Quaternion.identity;
     }
 
@@ -26,7 +27,6 @@ public sealed class KeeperPlayer : MonoBehaviour
 
     void Awake()
     {
-        spawn = transform.position;
         interaction = GetComponent<QuartersInteraction>();
         body = GetComponent<CharacterController>();
         eyes = GetComponentInChildren<Camera>().transform;

@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 public static partial class LighthouseLevel
 {
     const string Dir = "Assets/Generated/";
-    const string Level = Dir + "Watch.unity";
+    const string Level = Dir + "Breakwater.unity";
 
     // A project extracted from source has no generated scene. Keep old Quarters
     // intact and only take over a clean, untitled startup or legacy scene.
@@ -28,7 +28,7 @@ public static partial class LighthouseLevel
             UnityEngine.SceneManagement.SceneManager.sceneCount != 1) return;
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         if (!scene.isLoaded || scene.isDirty ||
-            (scene.path != "" && scene.path != Dir + "Quarters.unity")) return;
+            (scene.path != "" && scene.path != Dir + "Quarters.unity" && scene.path != Dir + "Watch.unity")) return;
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level)) EditorSceneManager.OpenScene(Level);
         else BuildLevel();
     }
@@ -44,13 +44,20 @@ public static partial class LighthouseLevel
         if (!Application.isBatchMode)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level) &&
-                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Watch и её материалы?", "Создать", "Отмена")) return;
+                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Breakwater и её материалы?", "Создать", "Отмена")) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         }
-        var illustration = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Coast.png");
-        if (!illustration) illustration = Resources.Load<Texture2D>("Coast");
+        var illustration = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/CoastImage.bytes");
         if (!illustration)
-            throw new Exception("Фон меню не импортирован. Проверьте Assets/Resources/Coast.png.");
+            throw new Exception("Фон меню не импортирован. Проверьте Assets/Resources/CoastImage.bytes.");
+        var preview = new Texture2D(2,2);
+        try
+        {
+            if (!ImageConversion.LoadImage(preview,illustration.bytes) || preview.width < 1024 ||
+                preview.GetPixelBilinear(.795f,.86f).maxColorComponent < .12f)
+                throw new Exception("Не удалось проверить изображение фонаря в главном меню.");
+        }
+        finally { Object.DestroyImmediate(preview); }
         if (!AssetDatabase.IsValidFolder("Assets/Generated"))
             AssetDatabase.CreateFolder("Assets", "Generated");
         var renderer = SaveAsset<UniversalRendererData>("Renderer",
@@ -76,13 +83,13 @@ public static partial class LighthouseLevel
         var amber = Paint("Lantern", "FFC16A", true);
         var glass = Paint("Glass", "86BFD5", true);
 
-        Box("Floor", null, new(0,-.12f,0), new(14,.24f,14), wood);
+        var trap = TrapFloor(wood,pine,iron);
         ExtraRooms(iron,pine,sea,plaster,amber,glass);
-        for (int i = -17; i <= 17; i++)
-            Decor("Plank", null, new(0,.001f,i*.4f), new(14,.01f,.392f), i%3 == 0 ? pine : wood);
+        BuildAnnex(iron,pine,wood,sea,glass,amber,plaster);
 
         for (int i = 1; i < 16; i++)
         {
+            if (i==8) continue;
             var wall = new GameObject("Sector " + i).transform;
             wall.rotation = Quaternion.Euler(0, i * 22.5f, 0);
             Box("Masonry", wall, new(0,1.75f,6), new(2.5f,3.5f,.3f), plaster);
@@ -140,6 +147,8 @@ public static partial class LighthouseLevel
         cam.transform.localPosition = new(0,1.64f,0);
         cam.nearClipPlane = .03f;
         cam.fieldOfView = 72;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(.035f,.09f,.14f);
         cam.gameObject.AddComponent<AudioListener>();
         cam.GetUniversalAdditionalCameraData();
         player.AddComponent<KeeperPlayer>().creakyBoard =
@@ -221,8 +230,10 @@ public static partial class LighthouseLevel
         Box("Skirt",actions.bell,new(0,-.05f,0),new(.34f,.1f,.34f),brass);
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
+        actions.run.lid = trap;
+        BuildDrain(actions.run,iron,pine,amber,sea);
         var menu = player.AddComponent<LighthouseMenu>();
-        menu.coast = illustration;
+        menu.imageFile = illustration;
         var weather = player.AddComponent<StormWeather>();
         weather.rain = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Atmosphere/Storm.ogg");
         if (!weather.rain) Debug.LogWarning("Нет звука шторма в Assets/Atmosphere.");
@@ -248,13 +259,13 @@ public static partial class LighthouseLevel
         if (Physics.Raycast(actions.peephole.position, actions.peephole.forward, 1f))
             throw new Exception("Обзор из шкафа перекрыт.");
         var enemy = weather.handheld.GetComponentInParent<KeeperAI>();
-        if (!enemy || !enemy.strike || !enemy.strike.bat || !menu.coast)
+        if (!enemy || !enemy.strike || !enemy.strike.bat || !menu.imageFile)
             throw new Exception("Проверьте Смотрителя, биту и фон.");
         CheckTower(actions.run,surface,doors[1],enemy.transform.position);
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("Watch — уровень создан");
+        Debug.Log("Breakwater — уровень создан");
     }
 
     static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
@@ -282,8 +293,7 @@ public static partial class LighthouseLevel
         keeper.player = player;
         keeper.route = new Vector3[] { new(-3.9f,0,-1.15f), new(-3.9f,0,1.3f), new(3.2f,0,1.3f),
             new(-3.9f,0,-1.15f), new(1.45f,0,-1.65f), new(-1.3f,0,-3.6f),
-            new(-3.9f,0,-1.15f), new(0,0,3.8f), new(0,-H,2),
-            new(1.2f,-H,0), new(0,0,4), new(0,H,0), new(0,2*H,2),
+            new(-3.9f,0,-1.15f), new(0,0,-4), new(0,0,-14), new(0,0,-17), new(0,0,-4), new(0,0,4), new(0,H,0), new(0,2*H,2),
             new(-2.4f,2*H,-1), new(0,H,3), new(0,0,4) };
         var coat = Paint("Raincoat", "514932");
         var skin = Paint("Wax", "9C856C");

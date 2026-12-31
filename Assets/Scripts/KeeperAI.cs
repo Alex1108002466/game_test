@@ -16,7 +16,7 @@ public sealed class KeeperAI : MonoBehaviour
     public KeeperStrike strike;
     NavMeshAgent agent;
     Camera eyes;
-    bool sees, attacking;
+    bool sees, attacking, firstDrop = true;
     float nextTarget, retry;
     Quaternion initialRotation;
     Mode mode;
@@ -86,6 +86,7 @@ public sealed class KeeperAI : MonoBehaviour
     void Hear(Vector3 source, Sound sound)
     {
         if (!isActiveAndEnabled || attacking || !agent.enabled || !agent.isOnNavMesh || sees || Time.time < grace) return;
+        if (source.y < -2 && (!player.run.CanPass || source.z < -6)) return;
         bool lure = sound == Sound.Bell || sound == Sound.Impact;
         if (!lure && Time.time < distractionUntil) return;
         float range = sound switch { Sound.Step => 5.2f, Sound.Door => 7, Sound.Creak => 9,
@@ -124,7 +125,7 @@ public sealed class KeeperAI : MonoBehaviour
 
     bool CanSee()
     {
-        if (player.Hidden) return false;
+        if (player.Hidden || (player.transform.position.y < -2 && !player.run.CanPass)) return false;
         Vector3 offset = eyes.transform.position - (transform.position + Vector3.up*1.73f);
         float range = LighthouseMenu.Difficulty == 0 ? 7 : LighthouseMenu.Difficulty == 1 ? 10 : 13;
         if (offset.sqrMagnitude > range*range) return false;
@@ -132,16 +133,18 @@ public sealed class KeeperAI : MonoBehaviour
         return Vector3.Dot(transform.forward,offset.normalized) >= .5f && Clear(eyes.transform.position);
     }
 
-    System.Collections.IEnumerator Catch()
+    System.Collections.IEnumerator Catch(bool introductory=false)
     {
         attacking = true;
         sees = false;
-        yield return strike.Perform(player,agent);
-        if (player.run.Capture()) yield break;
-        catches++;
+        if (!introductory)
+        {
+            yield return strike.Perform(player,agent);
+            catches++;
+        }
+        yield return strike.Drop(player,agent,introductory);
+        if (player.run.Ended) yield break;
         player.Caught();
-        agent.Warp(home);
-        transform.rotation = initialRotation;
         agent.ResetPath();
         waypoint = 0;
         distractionUntil = nextTarget = 0;
@@ -149,7 +152,7 @@ public sealed class KeeperAI : MonoBehaviour
         lastFootstep = -10;
         heard = "тишина";
         Patrol();
-        yield return strike.Reveal();
+
         attacking = false;
     }
 
@@ -159,6 +162,12 @@ public sealed class KeeperAI : MonoBehaviour
         if (!agent.enabled || !agent.isOnNavMesh)
         {
             if (Time.unscaledTime >= retry) RestoreAgent();
+            return;
+        }
+        if (firstDrop)
+        {
+            firstDrop = false;
+            StartCoroutine(Catch(true));
             return;
         }
         if (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) debug = !debug;
