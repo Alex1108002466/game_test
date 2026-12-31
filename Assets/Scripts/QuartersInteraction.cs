@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public sealed class QuartersInteraction : MonoBehaviour
 {
+    public Transform bell;
     public Transform wardrobe;
     public Transform peephole;
     public bool Hidden { get; private set; }
@@ -32,17 +33,26 @@ public sealed class QuartersInteraction : MonoBehaviour
         }
     }
 
+    public void Caught()
+    {
+        if (Hidden) Hide(false);
+        GetComponent<KeeperPlayer>().ReturnToStart();
+    }
+
     void LateUpdate()
     {
         if (Time.timeScale == 0 || Keyboard.current == null || Mouse.current == null) return;
-        bool take = Keyboard.current.eKey.wasPressedThisFrame;
+        bool interact = Keyboard.current.eKey.wasPressedThisFrame;
         bool use = Mouse.current.leftButton.wasPressedThisFrame;
         prompt = "";
         if (Hidden)
         {
-            if (take) Hide(false);
+            if (interact) Hide(false);
             return;
         }
+
+        if (held && held.beam && Keyboard.current.fKey.wasPressedThisFrame)
+            held.beam.enabled = !held.beam.enabled;
 
         if (held && Keyboard.current.gKey.wasPressedThisFrame)
         {
@@ -59,19 +69,25 @@ public sealed class QuartersInteraction : MonoBehaviour
             if (door)
             {
                 prompt = door.Prompt(held);
-                if (use) door.Use(held);
+                if (interact) door.Use(held);
+                return;
+            }
+            if (bell && hit.transform.IsChildOf(bell))
+            {
+                prompt = "ЛКМ  ·  Ударить в колокол";
+                if (use) LighthouseNoise.Emit(bell.position, LighthouseNoise.Kind.Bell);
                 return;
             }
             if (hit.transform.IsChildOf(wardrobe))
             {
                 prompt = "E  ·  Спрятаться в шкафу";
-                if (take) Hide(true);
+                if (interact) Hide(true);
                 return;
             }
             if (item)
             {
                 prompt = held ? "Рука занята  ·  G бросить" : "E  ·  " + item.Title;
-                if (take && !held)
+                if (interact && !held)
                 {
                     held = item;
                     held.Take(eyes, GetComponent<CharacterController>());
@@ -79,7 +95,6 @@ public sealed class QuartersInteraction : MonoBehaviour
                 }
             }
         }
-        if (use && held && held.beam) held.beam.enabled = !held.beam.enabled;
     }
 
     void OnGUI()
@@ -95,6 +110,6 @@ public sealed class QuartersInteraction : MonoBehaviour
         GUI.DrawTexture(new Rect(x-2,y-2,4,4), Texture2D.whiteTexture);
         if (!string.IsNullOrEmpty(prompt)) GUI.Box(new Rect(x-165,y+28,330,36), prompt, label);
         if (held) GUI.Box(new Rect(16, Screen.height-55, 330,36),
-            held.Title + (held.beam ? "    ·    ЛКМ свет" : "") + "    ·    G бросить", label);
+            held.Title + (held.beam ? "    ·    F свет" : "") + "    ·    G бросить", label);
     }
 }

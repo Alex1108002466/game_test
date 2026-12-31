@@ -7,18 +7,29 @@ public sealed class SlidingDoor : MonoBehaviour
     Vector3 closed;
     bool opening;
 
+    public bool WaitForPassage(Vector3 position)
+    {
+        if (locked || Mathf.Abs(position.x - closed.x) > 1.05f ||
+            Mathf.Abs(position.z - closed.z) > 1.15f) return false;
+        opening = true;
+        return (transform.position - closed).sqrMagnitude < 1.4f * 1.4f;
+    }
+
     void Awake() => closed = transform.position;
 
     public string Prompt(CarryItem item)
     {
-        if (locked) return item && item.isKey ? "ЛКМ  ·  Отпереть ключом" : "Заперто  ·  Нужен латунный ключ";
-        return opening ? "ЛКМ  ·  Закрыть дверь" : "ЛКМ  ·  Открыть дверь";
+        if (locked) return item && item.isKey ? "E  ·  Отпереть ключом" : "Заперто  ·  Нужен латунный ключ";
+        return opening ? "E  ·  Закрыть дверь" : "E  ·  Открыть дверь";
     }
 
     public void Use(CarryItem item)
     {
         if (locked && (!item || !item.isKey)) return;
+        if (locked && TryGetComponent<UnityEngine.AI.NavMeshObstacle>(out var barrier))
+            barrier.enabled = false;
         locked = false;
+        LighthouseNoise.Emit(closed, LighthouseNoise.Kind.Door);
         opening = !opening;
     }
 

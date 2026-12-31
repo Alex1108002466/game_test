@@ -10,10 +10,24 @@ public sealed class KeeperPlayer : MonoBehaviour
     Transform eyes;
     float pitch, vertical;
     bool paused;
+    Vector3 spawn;
+    float stride;
+    public Transform creakyBoard;
+
+    public void ReturnToStart()
+    {
+        body.enabled = false;
+        transform.SetPositionAndRotation(spawn, Quaternion.identity);
+        body.enabled = true;
+        pitch = vertical = stride = 0;
+        eyes.localRotation = Quaternion.identity;
+    }
+
     QuartersInteraction interaction;
 
     void Awake()
     {
+        spawn = transform.position;
         interaction = GetComponent<QuartersInteraction>();
         body = GetComponent<CharacterController>();
         eyes = GetComponentInChildren<Camera>().transform;
@@ -77,7 +91,19 @@ public sealed class KeeperPlayer : MonoBehaviour
             keys.wKey.ReadValue() - keys.sKey.ReadValue());
         Vector3 speed = transform.TransformDirection(Vector3.ClampMagnitude(input, 1)) * (low ? 1.55f : 3.2f);
         vertical = body.isGrounded ? -2 : Mathf.Max(-30, vertical - 18 * Time.deltaTime);
+        Vector3 before = transform.position;
         body.Move((speed + Vector3.up * vertical) * Time.deltaTime);
+        Vector3 delta = transform.position - before;
+        stride += new Vector2(delta.x,delta.z).magnitude;
+        if (stride >= .82f && body.isGrounded)
+        {
+            stride = 0;
+            Vector3 p = transform.position;
+            if (creakyBoard && Mathf.Abs(p.z - creakyBoard.position.z) < .55f &&
+                Mathf.Abs(p.x - creakyBoard.position.x) < 1.15f)
+                LighthouseNoise.Emit(p, LighthouseNoise.Kind.Creak);
+            else if (!low) LighthouseNoise.Emit(p, LighthouseNoise.Kind.Step);
+        }
     }
 
     void OnGUI()

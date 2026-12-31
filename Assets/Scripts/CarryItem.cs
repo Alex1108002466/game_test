@@ -11,6 +11,7 @@ public sealed class CarryItem : MonoBehaviour
     Rigidbody body;
     BoxCollider shape;
     CharacterController owner;
+    bool airborne;
 
     void Awake()
     {
@@ -22,6 +23,7 @@ public sealed class CarryItem : MonoBehaviour
 
     public void Take(Transform eyes, CharacterController player)
     {
+        airborne = false;
         owner = player;
         body.collisionDetectionMode = CollisionDetectionMode.Discrete;
         body.isKinematic = true;
@@ -34,12 +36,23 @@ public sealed class CarryItem : MonoBehaviour
     public void Throw(Transform eyes)
     {
         transform.SetParent(null, true);
-        transform.SetPositionAndRotation(eyes.position, startRotation);
+        body.constraints = RigidbodyConstraints.None;
+        body.position = eyes.position;
+        body.rotation = eyes.rotation;
+        airborne = true;
         shape.enabled = true;
         Physics.IgnoreCollision(shape, owner);
         body.isKinematic = false;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        body.linearVelocity = eyes.forward * 6 + Vector3.up;
+        body.angularVelocity = Vector3.zero;
+        body.linearVelocity = eyes.forward * 7;
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (!airborne || collision.collider == owner) return;
+        airborne = false;
+        LighthouseNoise.Emit(transform.position, LighthouseNoise.Kind.Impact);
     }
 
     void FixedUpdate()

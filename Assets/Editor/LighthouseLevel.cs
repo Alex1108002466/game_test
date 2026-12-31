@@ -1,3 +1,5 @@
+using Unity.AI.Navigation;
+using UnityEngine.AI;
 using System;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -112,7 +114,9 @@ public static class LighthouseLevel
         cam.fieldOfView = 72;
         cam.gameObject.AddComponent<AudioListener>();
         cam.GetUniversalAdditionalCameraData();
-        player.AddComponent<KeeperPlayer>();
+        player.AddComponent<KeeperPlayer>().creakyBoard =
+            Decor("Loose boards",null,new(0,.009f,-1.65f),new(2.3f,.01f,1.1f),wood);
+        var doors = new SlidingDoor[2];
         var actions = player.AddComponent<QuartersInteraction>();
         var brass = Paint("Brass", "F0B747", true);
         foreach (int side in new[] {-1,1})
@@ -124,7 +128,16 @@ public static class LighthouseLevel
             door.transform.position = new(side*3.9f,1.15f,-.27f);
             door.travel = Vector3.left * (side*1.65f);
             door.locked = side > 0;
-            Box("Panel", door.transform, Vector3.zero, new(1.6f,2.3f,.14f), pine);
+            doors[side > 0 ? 1 : 0] = door;
+            Box("Panel", door.transform, Vector3.zero, new(1.6f,2.3f,.14f), pine).gameObject.layer = 3;
+            if (door.locked)
+            {
+                var block = door.gameObject.AddComponent<NavMeshObstacle>();
+                block.shape = NavMeshObstacleShape.Box;
+                block.size = new(1.7f,2.3f,.32f);
+                block.carving = true;
+                block.carveOnlyStationary = false;
+            }
             foreach (float face in new[] {-.08f,.08f})
             {
                 for (int j=-2; j<=2; j++)
@@ -171,6 +184,13 @@ public static class LighthouseLevel
         torch.beam.range = 14;
         torch.beam.intensity = 24;
         torch.beam.enabled = false;
+        actions.bell = new GameObject("Ship bell").transform;
+        actions.bell.position = new(-1.95f,1.47f,-.58f);
+        Box("Bracket",actions.bell,new(0,.31f,.24f),new(.09f,.09f,.58f),iron);
+        Box("Crown",actions.bell,new(0,.13f,0),new(.22f,.3f,.22f),brass);
+        Box("Skirt",actions.bell,new(0,-.05f,0),new(.34f,.1f,.34f),brass);
+        Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
+        AddKeeper(actions, doors, iron, amber, cloth, wood);
         Physics.SyncTransforms();
         if (!Physics.Raycast(new Vector3(0,1.6f,-2), Vector3.forward, 3) ||
             Physics.Raycast(new Vector3(0,.9f,-2), Vector3.forward, 3) ||
@@ -194,9 +214,68 @@ public static class LighthouseLevel
         Debug.Log("Quarters — уровень создан");
     }
 
+    static void AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
+        Material amber, Material cloth, Material wood)
+    {
+        var surface = new GameObject("Navigation").AddComponent<NavMeshSurface>();
+        surface.layerMask = 1 << 0; // Static architecture only.
+        surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+        surface.overrideVoxelSize = true;
+        surface.voxelSize = .075f;
+        var root = new GameObject("Blind Keeper");
+        root.transform.position = new(0,0,3.8f);
+        var agent = root.AddComponent<NavMeshAgent>();
+        agent.enabled = false; // Enabled after the runtime bake.
+        agent.radius = .34f;
+        agent.height = 1.94f;
+        agent.angularSpeed = 360;
+        agent.acceleration = 14;
+        agent.stoppingDistance = .23f;
+        var keeper = root.AddComponent<BlindKeeper>();
+        keeper.surface = surface;
+        keeper.doors = doors;
+        keeper.player = player;
+        keeper.route = new Vector3[] { new(3.2f,0,1.3f), new(-3.9f,0,1.3f),
+            new(-3.9f,0,-1.15f), new(1.45f,0,-1.65f), new(-1.3f,0,-3.6f),
+            new(-3.9f,0,-1.15f), new(0,0,3.8f) };
+        var coat = Paint("Raincoat", "514932");
+        var skin = Paint("Wax", "9C856C");
+        Transform Joint(string name, Vector3 pos)
+        {
+            var part = new GameObject(name).transform;
+            part.SetParent(root.transform,false);
+            part.localPosition = pos;
+            return part;
+        }
+        foreach (int side in new[] {-1,1})
+        {
+            var leg = Joint("Hip", new(side*.13f,.78f,0));
+            if (side < 0) keeper.leftLeg = leg;
+            else keeper.rightLeg = leg;
+            Decor("Leg",leg,new(0,-.32f,0),new(.18f,.63f,.19f),iron);
+            Decor("Boot",leg,new(0,-.68f,.05f),new(.2f,.19f,.32f),iron);
+            Decor("Sleeve",root.transform,new(side*.32f,1.27f,.04f),new(.15f,.55f,.21f),coat);
+            Decor("Glove",root.transform,new(side*.32f,.99f,.09f),new(.14f,.17f,.17f),iron);
+        }
+        Decor("Coat",root.transform,new(0,1.09f,0),new(.5f,.92f,.33f),coat);
+        Decor("Belt",root.transform,new(0,1.03f,0),new(.53f,.09f,.35f),wood);
+        Decor("Collar",root.transform,new(0,1.54f,0),new(.54f,.14f,.38f),iron);
+        Decor("Face",root.transform,new(0,1.73f,.075f),new(.29f,.33f,.28f),skin);
+        Decor("Blindfold",root.transform,new(0,1.76f,.075f),new(.31f,.09f,.3f),cloth);
+        Decor("Brim",root.transform,new(0,1.87f,.07f),new(.47f,.04f,.46f),iron);
+        Decor("Cap",root.transform,new(0,1.94f,.03f),new(.34f,.13f,.33f),coat);
+        keeper.lantern = Joint("Lantern",new(.32f,.99f,.14f));
+        Decor("Hook",keeper.lantern,new(0,-.11f,0),new(.035f,.24f,.035f),iron);
+        Decor("Flame",keeper.lantern,new(0,-.31f,0),new(.14f,.21f,.14f),amber);
+        foreach (float y in new[] {-.2f,-.43f})
+            Decor("Rim",keeper.lantern,new(0,y,0),new(.2f,.035f,.2f),iron);
+        Lamp(keeper.lantern,new(0,-.3f,.14f),new(1,.42f,.13f),3.7f,5);
+    }
+
     static CarryItem Prop(string name, Vector3 position)
     {
         var prop = new GameObject(name);
+        prop.layer = 3;
         prop.transform.position = position;
         prop.AddComponent<BoxCollider>().size = new(.16f,.15f,.29f);
         var body = prop.AddComponent<Rigidbody>();

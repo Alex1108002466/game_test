@@ -13,6 +13,6 @@ PlayerSettings:
   resizableWindow: 1
   activeInputHandler: 1
   m_ActiveColorSpace: 1
-  bundleVersion: 0.2.0
+  bundleVersion: 0.3.0
   applicationIdentifier:
     Standalone: com.lighthouse.keeper
