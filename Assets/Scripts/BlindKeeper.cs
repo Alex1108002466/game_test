@@ -41,7 +41,7 @@ public sealed class BlindKeeper : MonoBehaviour
         foreach (var point in route)
         {
             if (!agent.CalculatePath(point, path) || path.status != NavMeshPathStatus.PathComplete)
-                Debug.LogWarning($"Нет полного пути патруля до {point}. Проверьте проход слева.");
+                Debug.LogWarning($"Нет полного пути патруля до {point}. Проверьте лестницу и левый проход.");
         }
         LighthouseNoise.Heard += Hear;
         Patrol();
@@ -51,7 +51,7 @@ public sealed class BlindKeeper : MonoBehaviour
 
     void MoveTo(Vector3 point)
     {
-        point.y = 0;
+        // Preserve the height of steps and landings between storeys.
         if (NavMesh.SamplePosition(point, out var hit, 2, NavMesh.AllAreas))
             agent.SetDestination(hit.position);
     }
@@ -61,7 +61,7 @@ public sealed class BlindKeeper : MonoBehaviour
         mode = Mode.Patrol;
         inspecting = false;
         agent.speed = 1.18f;
-        deadline = Time.time + 16;
+        deadline = Time.time + 50;
         MoveTo(route[waypoint]);
         waypoint = (waypoint + 1) % route.Length;
     }
@@ -83,7 +83,7 @@ public sealed class BlindKeeper : MonoBehaviour
         inspecting = false;
         agent.speed = pursuit ? 3.65f : 2.45f;
         lastSound = source;
-        deadline = Time.time + (pursuit ? 2 : 9);
+        deadline = Time.time + (pursuit ? 3 : 24);
         MoveTo(source);
     }
 
@@ -100,6 +100,7 @@ public sealed class BlindKeeper : MonoBehaviour
 
     void Catch()
     {
+        if (player.run && player.run.Capture()) return;
         catches++;
         player.Caught();
         agent.Warp(home);
@@ -176,7 +177,7 @@ public sealed class BlindKeeper : MonoBehaviour
             GUI.Box(new Rect(Screen.width/2f-175,60,350,40), $"Смотритель поймал вас  ·  Поимок: {catches}");
         if (debug)
             GUI.Box(new Rect(12,12,350,68), $"F1   {states[(int)mode]}   /   {heard}\n" +
-                $"Цель X {agent.destination.x:F1}   Z {agent.destination.z:F1}   " +
+                $"Цель X {agent.destination.x:F1} Y {agent.destination.y:F1} Z {agent.destination.z:F1}   " +
                 (inspecting ? "Проверяет шкаф" : $"Поимок: {catches}"));
     }
 }

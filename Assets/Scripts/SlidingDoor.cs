@@ -9,7 +9,7 @@ public sealed class SlidingDoor : MonoBehaviour
 
     public bool WaitForPassage(Vector3 position)
     {
-        if (locked || Mathf.Abs(position.x - closed.x) > 1.05f ||
+        if (locked || Mathf.Abs(position.y) > 1 || Mathf.Abs(position.x - closed.x) > 1.05f ||
             Mathf.Abs(position.z - closed.z) > 1.15f) return false;
         opening = true;
         return (transform.position - closed).sqrMagnitude < 1.4f * 1.4f;

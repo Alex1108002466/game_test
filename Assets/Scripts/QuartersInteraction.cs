@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public sealed class QuartersInteraction : MonoBehaviour
 {
+    public StormRun run;
     public Transform bell;
     public Transform wardrobe;
     public Transform peephole;
@@ -64,6 +65,21 @@ public sealed class QuartersInteraction : MonoBehaviour
         if (Physics.Raycast(eyes.position, eyes.forward, out var hit, 2.6f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
+            var station = hit.collider.GetComponentInParent<TowerStation>();
+            if (station)
+            {
+                if (station.type == TowerStation.Type.Hatch)
+                {
+                    prompt = "E  ·  Люк  ·  " + station.destination;
+                    if (interact)
+                    {
+                        GetComponent<KeeperPlayer>().Relocate(station.exit);
+                        LighthouseNoise.Emit(station.exit, LighthouseNoise.Kind.Creak);
+                    }
+                }
+                else prompt = run.Station(station.type == TowerStation.Type.Beacon, ref held, use);
+                return;
+            }
             var door = hit.collider.GetComponentInParent<SlidingDoor>();
             var item = hit.collider.GetComponentInParent<CarryItem>();
             if (door)
@@ -108,7 +124,7 @@ public sealed class QuartersInteraction : MonoBehaviour
             return;
         }
         GUI.DrawTexture(new Rect(x-2,y-2,4,4), Texture2D.whiteTexture);
-        if (!string.IsNullOrEmpty(prompt)) GUI.Box(new Rect(x-165,y+28,330,36), prompt, label);
+        if (!string.IsNullOrEmpty(prompt)) GUI.Box(new Rect(x-210,y+28,420,36), prompt, label);
         if (held) GUI.Box(new Rect(16, Screen.height-55, 330,36),
             held.Title + (held.beam ? "    ·    F свет" : "") + "    ·    G бросить", label);
     }

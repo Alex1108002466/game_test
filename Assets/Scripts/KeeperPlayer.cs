@@ -14,10 +14,11 @@ public sealed class KeeperPlayer : MonoBehaviour
     float stride;
     public Transform creakyBoard;
 
-    public void ReturnToStart()
+    public void ReturnToStart() => Relocate(spawn);
+    public void Relocate(Vector3 position)
     {
         body.enabled = false;
-        transform.SetPositionAndRotation(spawn, Quaternion.identity);
+        transform.SetPositionAndRotation(position, Quaternion.identity);
         body.enabled = true;
         pitch = vertical = stride = 0;
         eyes.localRotation = Quaternion.identity;
@@ -44,7 +45,7 @@ public sealed class KeeperPlayer : MonoBehaviour
 
     void OnApplicationFocus(bool focused)
     {
-        if (!focused) Pause(true);
+        if (!focused && !Finished) Pause(true);
     }
 
     void OnDisable()
@@ -54,8 +55,11 @@ public sealed class KeeperPlayer : MonoBehaviour
         Cursor.visible = true;
     }
 
+    bool Finished => interaction && interaction.run && interaction.run.Ended;
+
     void Update()
     {
+        if (Finished) return;
         var keys = Keyboard.current;
         var mouse = Mouse.current;
         if (keys == null || mouse == null) return;
@@ -99,7 +103,7 @@ public sealed class KeeperPlayer : MonoBehaviour
         {
             stride = 0;
             Vector3 p = transform.position;
-            if (creakyBoard && Mathf.Abs(p.z - creakyBoard.position.z) < .55f &&
+            if (creakyBoard && Mathf.Abs(p.y) < .3f && Mathf.Abs(p.z - creakyBoard.position.z) < .55f &&
                 Mathf.Abs(p.x - creakyBoard.position.x) < 1.15f)
                 LighthouseNoise.Emit(p, LighthouseNoise.Kind.Creak);
             else if (!low) LighthouseNoise.Emit(p, LighthouseNoise.Kind.Step);

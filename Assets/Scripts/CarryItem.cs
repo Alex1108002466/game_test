@@ -3,9 +3,11 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
 public sealed class CarryItem : MonoBehaviour
 {
+    public int part = -1;
+    float recallAt = float.PositiveInfinity;
     public bool isKey;
     public Light beam;
-    public string Title => isKey ? "Латунный ключ" : "Фонарь";
+    public string Title => part >= 0 ? StormRun.Names[part] : isKey ? "Латунный ключ" : "Фонарь";
     Vector3 home;
     Quaternion startRotation;
     Rigidbody body;
@@ -19,6 +21,16 @@ public sealed class CarryItem : MonoBehaviour
         startRotation = transform.rotation;
         body = GetComponent<Rigidbody>();
         shape = GetComponent<BoxCollider>();
+    }
+
+    public void SetHome(Vector3 point)
+    {
+        home = point;
+        body.position = point;
+        body.rotation = startRotation;
+        body.linearVelocity = body.angularVelocity = Vector3.zero;
+        recallAt = float.PositiveInfinity;
+        airborne = false;
     }
 
     public void Take(Transform eyes, CharacterController player)
@@ -40,6 +52,7 @@ public sealed class CarryItem : MonoBehaviour
         body.position = eyes.position;
         body.rotation = eyes.rotation;
         airborne = true;
+        recallAt = Time.time + 45;
         shape.enabled = true;
         Physics.IgnoreCollision(shape, owner);
         body.isKinematic = false;
@@ -63,10 +76,8 @@ public sealed class CarryItem : MonoBehaviour
             Physics.IgnoreCollision(shape, owner, false);
             owner = null;
         }
-        if (body.position.y >= -1 && body.position.y < 3.6f &&
-            new Vector2(body.position.x,body.position.z).magnitude < 6.2f) return;
-        body.position = home;
-        body.rotation = startRotation;
-        body.linearVelocity = body.angularVelocity = Vector3.zero;
+        Vector3 p = body.position;
+        if (Time.time >= recallAt || p.y < -4 || p.y > 11 || Mathf.Abs(p.x)>6.2f ||
+            p.z < -6.2f || p.z > 16.5f) SetHome(home);
     }
 }

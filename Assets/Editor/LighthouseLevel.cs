@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
-public static class LighthouseLevel
+public static partial class LighthouseLevel
 {
     const string Dir = "Assets/Generated/";
     const string Level = Dir + "Quarters.unity";
@@ -49,11 +49,11 @@ public static class LighthouseLevel
         var glass = Paint("Glass", "86BFD5", true);
 
         Box("Floor", null, new(0,-.12f,0), new(14,.24f,14), wood);
-        Box("Ceiling", null, new(0,3.55f,0), new(14,.2f,14), iron);
+        ExtraRooms(iron,pine,sea,plaster,amber,glass);
         for (int i = -17; i <= 17; i++)
             Decor("Plank", null, new(0,.001f,i*.4f), new(14,.01f,.392f), i%3 == 0 ? pine : wood);
 
-        for (int i = 0; i < 16; i++)
+        for (int i = 1; i < 16; i++)
         {
             var wall = new GameObject("Sector " + i).transform;
             wall.rotation = Quaternion.Euler(0, i * 22.5f, 0);
@@ -190,7 +190,8 @@ public static class LighthouseLevel
         Box("Crown",actions.bell,new(0,.13f,0),new(.22f,.3f,.22f),brass);
         Box("Skirt",actions.bell,new(0,-.05f,0),new(.34f,.1f,.34f),brass);
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
-        AddKeeper(actions, doors, iron, amber, cloth, wood);
+        EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
+        var surface = AddKeeper(actions, doors, iron, amber, cloth, wood);
         Physics.SyncTransforms();
         if (!Physics.Raycast(new Vector3(0,1.6f,-2), Vector3.forward, 3) ||
             Physics.Raycast(new Vector3(0,.9f,-2), Vector3.forward, 3) ||
@@ -208,13 +209,14 @@ public static class LighthouseLevel
                 throw new Exception("Предмет перекрыт: " + prop.name);
         if (Physics.Raycast(actions.peephole.position, actions.peephole.forward, 1f))
             throw new Exception("Обзор из шкафа перекрыт.");
+        CheckTower(actions.run,surface,doors[1]);
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("Quarters — уровень создан");
     }
 
-    static void AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
+    static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,
         Material amber, Material cloth, Material wood)
     {
         var surface = new GameObject("Navigation").AddComponent<NavMeshSurface>();
@@ -237,7 +239,9 @@ public static class LighthouseLevel
         keeper.player = player;
         keeper.route = new Vector3[] { new(3.2f,0,1.3f), new(-3.9f,0,1.3f),
             new(-3.9f,0,-1.15f), new(1.45f,0,-1.65f), new(-1.3f,0,-3.6f),
-            new(-3.9f,0,-1.15f), new(0,0,3.8f) };
+            new(-3.9f,0,-1.15f), new(0,0,3.8f), new(0,-H,2),
+            new(1.2f,-H,0), new(0,0,4), new(0,H,0), new(0,2*H,2),
+            new(-2.4f,2*H,-1), new(0,H,3), new(0,0,4) };
         var coat = Paint("Raincoat", "514932");
         var skin = Paint("Wax", "9C856C");
         Transform Joint(string name, Vector3 pos)
@@ -270,6 +274,7 @@ public static class LighthouseLevel
         foreach (float y in new[] {-.2f,-.43f})
             Decor("Rim",keeper.lantern,new(0,y,0),new(.2f,.035f,.2f),iron);
         Lamp(keeper.lantern,new(0,-.3f,.14f),new(1,.42f,.13f),3.7f,5);
+        return surface;
     }
 
     static CarryItem Prop(string name, Vector3 position)
