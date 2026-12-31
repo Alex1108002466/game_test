@@ -113,15 +113,96 @@ public static class LighthouseLevel
         cam.gameObject.AddComponent<AudioListener>();
         cam.GetUniversalAdditionalCameraData();
         player.AddComponent<KeeperPlayer>();
+        var actions = player.AddComponent<QuartersInteraction>();
+        var brass = Paint("Brass", "F0B747", true);
+        foreach (int side in new[] {-1,1})
+        {
+            Box("Jamb", null, new(side*3.07f,1.72f,0), new(.15f,3.44f,.24f), iron);
+            Box("Outer wall", null, new(side*5.35f,1.72f,0), new(1.4f,3.44f,.24f), sea);
+            Box("Rail", null, new(side*3.9f,2.88f,0), new(1.55f,1.16f,.24f), wood);
+            var door = new GameObject("Sliding door").AddComponent<SlidingDoor>();
+            door.transform.position = new(side*3.9f,1.15f,-.27f);
+            door.travel = Vector3.left * (side*1.65f);
+            door.locked = side > 0;
+            Box("Panel", door.transform, Vector3.zero, new(1.6f,2.3f,.14f), pine);
+            foreach (float face in new[] {-.08f,.08f})
+            {
+                for (int j=-2; j<=2; j++)
+                    Decor("Board", door.transform, new(j*.31f,0,face), new(.295f,2.28f,.025f), wood);
+                Decor("Pull", door.transform, new(side*.55f,0,face*1.5f),
+                    new(.08f,.44f,.07f), door.locked ? brass : cloth);
+            }
+        }
+
+        var cabinet = new GameObject("Wardrobe").transform;
+        cabinet.position = new(-3,0,-2.55f);
+        cabinet.rotation = Quaternion.Euler(90 * Vector3.up);
+        actions.wardrobe = cabinet;
+        var solid = cabinet.gameObject.AddComponent<BoxCollider>();
+        solid.center = Vector3.up * 1.2f;
+        solid.size = new(1.5f,2.4f,.98f);
+        Box("Back", cabinet, new(0,1.2f,-.44f), new(1.5f,2.4f,.1f), wood);
+        foreach (float side in new[] {-.7f,.7f})
+            Box("Side", cabinet, new(side,1.2f,0), new(.1f,2.4f,.88f), pine);
+        Box("Top", cabinet, new(0,2.38f,0), new(1.56f,.09f,1), iron);
+        Box("Lower", cabinet, new(0,.76f,.42f), new(1.4f,1.52f,.09f), wood);
+        Box("Upper", cabinet, new(0,2.07f,.42f), new(1.4f,.64f,.09f), wood);
+        Decor("Pull", cabinet, new(.42f,1.1f,.5f), new(.075f,.32f,.08f), cloth);
+        actions.peephole = new GameObject("Peephole").transform;
+        actions.peephole.SetParent(cabinet,false);
+        actions.peephole.localPosition = new(0,1.635f,.1f);
+
+        var key = Prop("Key", new(2.6f,1.95f,-2.4f));
+        key.isKey = true;
+        key.GetComponent<BoxCollider>().size = new(.16f,.065f,.29f);
+        Decor("Shaft",key.transform,Vector3.zero,new(.05f,.05f,.29f),brass);
+        Decor("Tooth",key.transform,new(.04f,0,.1f),new(.09f,.05f,.05f),brass);
+        Decor("Bow",key.transform,new(0,0,-.09f),new(.145f,.06f,.09f),brass);
+
+        var torch = Prop("Flashlight",new(2.4f,1.08f,2.8f));
+        Decor("Grip",torch.transform,Vector3.zero,new(.105f,.105f,.26f),iron);
+        Decor("Lens",torch.transform,new(0,0,.122f),new(.15f,.15f,.035f),glass);
+        Decor("Band",torch.transform,new(0,0,.08f),new(.14f,.14f,.05f),pine);
+        torch.beam = new GameObject("Beam").AddComponent<Light>();
+        torch.beam.transform.SetParent(torch.transform,false);
+        torch.beam.transform.localPosition = Vector3.forward * .16f;
+        torch.beam.type = LightType.Spot;
+        torch.beam.spotAngle = 48;
+        torch.beam.range = 14;
+        torch.beam.intensity = 24;
+        torch.beam.enabled = false;
         Physics.SyncTransforms();
         if (!Physics.Raycast(new Vector3(0,1.6f,-2), Vector3.forward, 3) ||
             Physics.Raycast(new Vector3(0,.9f,-2), Vector3.forward, 3) ||
             !Physics.Raycast(new Vector3(0,1,-3.9f), Vector3.down, 2))
             throw new Exception("Проверьте пол и балку.");
+        foreach (int side in new[] {-1,1})
+        {
+            if (!Physics.Raycast(new Vector3(side*3.9f,1.5f,-2), Vector3.forward, out var hit, 3) ||
+                !hit.collider.transform.parent.TryGetComponent<SlidingDoor>(out var door) || door.locked != (side > 0))
+                throw new Exception("Проверьте двери и замок.");
+        }
+        foreach (var prop in new[] {key, torch})
+            if (!Physics.Raycast(prop.transform.position + Vector3.up, Vector3.down, out var found, 1.1f)
+                || found.collider.gameObject != prop.gameObject)
+                throw new Exception("Предмет перекрыт: " + prop.name);
+        if (Physics.Raycast(actions.peephole.position, actions.peephole.forward, 1f))
+            throw new Exception("Обзор из шкафа перекрыт.");
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
         Debug.Log("Quarters — уровень создан");
+    }
+
+    static CarryItem Prop(string name, Vector3 position)
+    {
+        var prop = new GameObject(name);
+        prop.transform.position = position;
+        prop.AddComponent<BoxCollider>().size = new(.16f,.15f,.29f);
+        var body = prop.AddComponent<Rigidbody>();
+        body.constraints = RigidbodyConstraints.FreezeRotation;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        return prop.AddComponent<CarryItem>();
     }
 
     static T SaveAsset<T>(string name, Func<T> create) where T : Object

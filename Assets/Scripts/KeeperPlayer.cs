@@ -10,9 +10,11 @@ public sealed class KeeperPlayer : MonoBehaviour
     Transform eyes;
     float pitch, vertical;
     bool paused;
+    QuartersInteraction interaction;
 
     void Awake()
     {
+        interaction = GetComponent<QuartersInteraction>();
         body = GetComponent<CharacterController>();
         eyes = GetComponentInChildren<Camera>().transform;
         Pause(false);
@@ -48,7 +50,7 @@ public sealed class KeeperPlayer : MonoBehaviour
             Pause(!paused);
             return;
         }
-        if (paused) return;
+        if (paused || (interaction && interaction.Hidden)) return;
 
         Vector2 look = mouse.delta.ReadValue() * sensitivity;
         transform.Rotate(0, look.x, 0);
