@@ -40,6 +40,28 @@ public sealed class HousePlan : MonoBehaviour
         bool upper=p.y>StormRun.Storey*.5f;
         Color wall=new(.68f,.78f,.76f), gold=new(1,.7f,.28f), ink=new(.04f,.085f,.1f);
         Paint(new Rect(-420,-300,840,600),ink);
+        if (p.y < -1.85f && p.z<5.8f)
+        {
+            // Rotate the basement so the pipe runs left as in the sketch.
+            GUI.Label(new Rect(-395,-286,790,34),"ПОДВАЛ     ·     "+Room(p),style);
+            Paint(new Rect(-162,-162,324,324),wall);
+            Paint(new Rect(-158,-158,316,316),new Color(.095f,.19f,.21f));
+            Paint(new Rect(-364,-109,210,34),wall);
+            Paint(new Rect(-360,-105,210,26),ink);
+            for (int j=0;j<4;j++) Paint(new Rect(-305+9*j,-106,3,28),gold);
+            Paint(new Rect(158,-28,6,56),gold);
+            GUI.Label(new Rect(-414,-147,108,32),"Решётка",style);
+            GUI.Label(new Rect(-350,-65,135,32),"Скобы  ·  E",style);
+            GUI.Label(new Rect(-116,56,232,32),"Кессон",style);
+            GUI.Label(new Rect(170,-32,240,64),"Гермодверь закрыта\nЗа ней винтовая лестница",style);
+            GUI.Label(new Rect(-395,235,790,34),"Ctrl  ·  Войти в слив      E  ·  Пролезть в дом      M  ·  Закрыть",style);
+            Vector2 dot=new(p.z*28,p.x*28);
+            Paint(new Rect(dot.x-6,dot.y-6,12,12),gold);
+            Paint(new Rect(dot.x+15*transform.forward.z-3,dot.y+15*transform.forward.x-3,6,6),Color.white);
+            GUI.matrix=old;
+            GUI.depth=0;
+            return;
+        }
         GUI.Label(new Rect(-395,-286,790,34),"ДОМ НА МЫСЕ    /    "+(upper?"ВЕРХНИЙ":"НИЖНИЙ")+" ЭТАЖ     ·     "+Room(p),style);
         GUI.Label(new Rect(-200,-240,400,34),"Винтовая лестница  ·  подвал и маяк",style);
         Rect Area(float x,float z,float w,float d) => new(24*(x-w/2),-24*(z+d/2),w*24,d*24);
@@ -82,7 +104,7 @@ public sealed class HousePlan : MonoBehaviour
             Paint(Area(0,0,1.8f,.19f),gold);
         }
         Mark(0,-3.3f,upper ? "Галерея" : "Вестибюль");
-        GUI.Label(new Rect(-300,178,600,34),upper ? "На первом этаже — мостик к мастерской" : "Мостик   →   Мастерская   →   Водоотвод",style);
+        GUI.Label(new Rect(-300,178,600,34),upper ? "На первом этаже — мостик к мастерской" : "Мостик   →   Мастерская с лодкой",style);
         GUI.Label(new Rect(-400,235,800,38),"Золотая линия — лаз на Ctrl     ·     Полосы — лестница     ·     M — закрыть",style);
         if (p.y>-1.85f && p.y<5.55f && Mathf.Abs(p.z)<=7)
         {

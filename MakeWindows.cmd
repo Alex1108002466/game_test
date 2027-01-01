@@ -8,9 +8,9 @@ if not exist "%EDITOR%" (
   goto fail
 )
 if not exist "Assets\Editor\LighthouseLevel.cs" goto fail
-if exist "Assets\Generated\CapeHouse.unity" (
+if exist "Assets\Generated\Sluice.unity" (
   echo This rebuild replaces the generated scene. Save custom changes outside Assets\Generated first.
-  choice /C YN /M "Rebuild CapeHouse"
+  choice /C YN /M "Rebuild Sluice"
   if errorlevel 2 goto fail
 )
 echo Close this project in Unity before building. First import may take several minutes.

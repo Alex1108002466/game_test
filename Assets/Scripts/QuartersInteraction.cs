@@ -76,28 +76,24 @@ public sealed class QuartersInteraction : MonoBehaviour
             return;
         }
 
+        if (DrainPassage.AtLadder(transform.position))
+        {
+            prompt = "E  ·  Подняться и протиснуться в дом";
+            if (interact) StartCoroutine(DrainPassage.Climb(this,eyes));
+            return;
+        }
+
         if (Physics.Raycast(eyes.position, eyes.forward, out var hit, 2.6f,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            if (!run.CanPass && (hit.transform.IsChildOf(run.stairGate) || hit.transform.IsChildOf(run.drainGate)))
-            {
-                prompt = "Решётка заперта  ·  Найдите красный вентиль";
-                return;
-            }
             var station = hit.collider.GetComponentInParent<TowerStation>();
             if (station)
             {
-                if (station.type == TowerStation.Type.Valve)
-                    prompt = run.Valve(interact);
-                else if (station.type == TowerStation.Type.Hatch)
-                {
-                    prompt = "E  ·  Люк  ·  " + station.destination;
-                    if (interact)
-                    {
-                        GetComponent<KeeperPlayer>().Relocate(station.exit);
-                        LighthouseNoise.Emit(station.exit, LighthouseNoise.Kind.Creak);
-                    }
-                }
+                if (station.type == TowerStation.Type.Bulkhead)
+                    prompt = transform.position.z > station.transform.position.z
+                        ? "Вентиль намертво заржавел" : "Гермодверь  ·  Вентиль снаружи";
+                else if (station.type == TowerStation.Type.Grate) prompt = "Решётка приварена";
+                else if (station.type == TowerStation.Type.Outlet) prompt = "Изнутри сюда не забраться";
                 else prompt = run.Station(station.type == TowerStation.Type.Beacon, ref held, use);
                 return;
             }

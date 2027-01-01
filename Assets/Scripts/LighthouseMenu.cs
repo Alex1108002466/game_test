@@ -168,7 +168,7 @@ public sealed class LighthouseMenu : MonoBehaviour
                     Difficulty==1 ? "Обычный слух и скорость" : "Острый слух, быстрая погоня";
                 Label($"{Minutes} мин. до прилива   ·   {danger}",380,15,Mist);
                 if (Button("Начать игру",428,true)) { Explore=false; Switch(Page.Play); }
-                if (Button("Осмотр дома   ·   без врага и прилива",480)) { Explore=true; Switch(Page.Play); }
+                if (Button("Осмотр с подвала   ·   без врага и прилива",480)) { Explore=true; Switch(Page.Play); }
                 if (Button("Настройки",532)) Switch(Page.Settings);
                 if (Button("Как играть",584)) Switch(Page.Guide);
                 if (Button("Выйти",636)) Quit();
@@ -194,7 +194,7 @@ public sealed class LighthouseMenu : MonoBehaviour
                 break;
             case Page.Guide:
                 Heading("СМОТРИТЕЛЬ МАЯКА","Как играть");
-                Label("Поверните красный вентиль в подвале. Лестница ведёт в маяк, водоотвод — в мастерскую. Почините лодку или зажгите маяк.",218,18,Color.white,444,103);
+                Label("Присядьте в сливе на Ctrl. У скоб нажмите E, чтобы попасть в дом. Почините лодку в мастерской или зажгите маяк.",218,18,Color.white,444,103);
                 Label("Смотритель видит и слышит вас. Прилив растёт сам. Поимка поднимает воду до следующей отметки. На третьей вы погибнете.",320,18,Mist,444,100);
                 Label("WASD    Ходьба       Ctrl    Присесть\nE    Предметы, двери, шкаф, люк\nЛКМ    Установить деталь или ударить в колокол\nG    Бросить       F    Свет       Tab    Журнал      M    План",429,17,Color.white,490,112);
                 if (Button("Назад",583,true)) Back();

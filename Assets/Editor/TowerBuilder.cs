@@ -62,39 +62,23 @@ public static partial class LighthouseLevel
         Material amber,Material glass)
     {
         Stairwell(iron,pine,sea,amber);
-        foreach (int level in new[] {-1,2})
+        var room = new GameObject(StormRun.Floors[3]).transform;
+        room.position = Vector3.up*(2*H);
+        Box("Floor",room,new(0,-.12f,0),new(14,.24f,14),iron);
+        Box("Roof",room,new(0,3.58f,0),new(14,.24f,14),iron);
+        for (int i=1; i<16; i++)
         {
-            var room = new GameObject(StormRun.Floors[level+1]).transform;
-            room.position = Vector3.up*(level*H);
-            Box("Floor",room,new(0,-.12f,0),new(14,.24f,14),iron);
-            if (level==2) Box("Roof",room,new(0,3.58f,0),new(14,.24f,14),iron);
-            for (int i=1; i<16; i++)
+            var sector = new GameObject("Rib " + i).transform;
+            sector.SetParent(room,false);
+            sector.localRotation = Quaternion.Euler(0,22.5f*i,0);
+            Box("Wall",sector,new(0,1.74f,6),new(2.5f,3.5f,.3f),plaster);
+            Box("Beam",sector,new(1.13f,1.74f,5.72f),new(.14f,3.48f,.18f),iron);
+            Box("Window",sector,new(0,2.14f,5.8f),new(2.1f,1.8f,.14f),glass);
+            Box("Rail",sector,new(0,1.76f,5.68f),new(2.34f,.08f,.1f),iron);
+            if (i%4==2)
             {
-                if (level==-1 && i==8) continue;
-                var sector = new GameObject("Rib " + i).transform;
-                sector.SetParent(room,false);
-                sector.localRotation = Quaternion.Euler(0,22.5f*i,0);
-                Box("Wall",sector,new(0,1.74f,6),new(2.5f,3.5f,.3f),level<0 ? sea : plaster);
-                Box("Beam",sector,new(1.13f,1.74f,5.72f),new(.14f,3.48f,.18f),iron);
-                if (level==2)
-                {
-                    Box("Window",sector,new(0,2.14f,5.8f),new(2.1f,1.8f,.14f),glass);
-                    Box("Rail",sector,new(0,1.76f,5.68f),new(2.34f,.08f,.1f),iron);
-                }
-                if (i%4==2)
-                {
-                    Decor("Lamp",sector,new(0,2.72f,4.6f),new(.32f,.45f,.32f),glass);
-                    Lamp(sector,new(0,2.47f,4.35f),new Color(.56f,.8f,1),7,6);
-                }
-            }
-            if (level==-1)
-            {
-                foreach (int i in new[]{-2,2})
-                {
-                    Box("Pump",room,new(i*1.16f,1,-4.58f),new(1.2f,2,.8f),iron);
-                    Box("Pipe",room,new(i*1.16f,2.66f,-4.58f),new(.34f,1.6f,.34f),pine);
-                    Decor("Gauge",room,new(i*1.16f,1.57f,-4.16f),new(.45f,.25f,.05f),amber);
-                }
+                Decor("Lamp",sector,new(0,2.72f,4.6f),new(.32f,.45f,.32f),glass);
+                Lamp(sector,new(0,2.47f,4.35f),new Color(.56f,.8f,1),7,6);
             }
         }
     }
@@ -135,18 +119,13 @@ public static partial class LighthouseLevel
                         throw new System.Exception("Проверьте лаз в боковом крыле.");
                 }
             }
-            Reach(new(1.25f,-H,0));
+            Reach(DrainPassage.Landing);
             Reach(new(0,2*H,1.9f));
-            Reach(new(0,-H,2.6f));
-            Reach(new(-1.6f,-H,3.5f));
+            Reach(new(0,-H,6.85f));
             Reach(new(0,0,-15));
             Reach(new(0,0,-17.5f));
             Reach(new(0,0,3.98f));
-            // The crawl route is intentionally below NavMesh agent clearance.
-            if (Physics.CheckBox(new Vector3(0,-H+.59f,-10),new Vector3(.34f,.54f,3.86f),
-                    Quaternion.identity,1,QueryTriggerInteraction.Ignore) ||
-                !Physics.Raycast(new Vector3(0,-H+.05f,-9),Vector3.up,1.7f,1))
-                throw new System.Exception("Проверьте высоту водоотвода и место для прохода на Ctrl.");
+            CheckDrain();
             for (int i=0; i<run.sockets.Length; i++)
             {
                 Vector3 point = run.sockets[i];
@@ -157,7 +136,7 @@ public static partial class LighthouseLevel
                     hit.collider.gameObject != run.parts[i].gameObject)
                     throw new System.Exception("Нет доступа к детали " + point);
             }
-            Debug.Log("Проверены 6 мест для деталей, люки, лодка и маячный огонь.");
+            Debug.Log("Проверены 6 мест для деталей, водоотвод, лодка и маячный огонь.");
         }
         finally
         {
@@ -193,7 +172,7 @@ public static partial class LighthouseLevel
         water.renderQueue = (int)RenderQueue.Transparent;
         run.water = Decor("Flood",null,new(0,-H+.12f,0),new(13,.03f,13),water);
 
-        var boat = Station(TowerStation.Type.Boat,new(2.9f,-H,0)).transform;
+        var boat = Station(TowerStation.Type.Boat,new(-1.85f,0,-16.3f)).transform;
         Box("Keel",boat,new(0,.82f,0),new(1.55f,.65f,3.4f),pine);
         foreach (int side in new[] {-1,1})
         {

@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 public static partial class LighthouseLevel
 {
     const string Dir = "Assets/Generated/";
-    const string Level = Dir + "CapeHouse.unity";
+    const string Level = Dir + "Sluice.unity";
 
     // A project extracted from source has no generated scene. Keep old Quarters
     // intact and only take over a clean, untitled startup or legacy scene.
@@ -28,7 +28,8 @@ public static partial class LighthouseLevel
             UnityEngine.SceneManagement.SceneManager.sceneCount != 1) return;
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         if (!scene.isLoaded || scene.isDirty ||
-            (scene.path != "" && scene.path != Dir + "Quarters.unity" && scene.path != Dir + "Watch.unity" && scene.path != Dir + "Breakwater.unity")) return;
+            (scene.path != "" && scene.path != Dir + "Quarters.unity" && scene.path != Dir + "Watch.unity" && scene.path != Dir + "Breakwater.unity" &&
+             scene.path != Dir + "CapeHouse.unity")) return;
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level)) EditorSceneManager.OpenScene(Level);
         else BuildLevel();
     }
@@ -44,7 +45,7 @@ public static partial class LighthouseLevel
         if (!Application.isBatchMode)
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Level) &&
-                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену CapeHouse и её материалы?", "Создать", "Отмена")) return;
+                !EditorUtility.DisplayDialog("Build Level", "Заменить сцену Sluice и её материалы?", "Создать", "Отмена")) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         }
         var illustration = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/CoastImage.bytes");
@@ -219,7 +220,7 @@ public static partial class LighthouseLevel
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
         actions.run.lid = trap;
-        BuildDrain(actions.run,iron,pine,amber,sea);
+        BuildDrain(iron,amber,sea);
         player.AddComponent<HousePlan>();
         var menu = player.AddComponent<LighthouseMenu>();
         menu.imageFile = illustration;
@@ -254,7 +255,7 @@ public static partial class LighthouseLevel
         if (!EditorSceneManager.SaveScene(scene, Level)) throw new Exception(Level);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Level, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("CapeHouse — уровень создан");
+        Debug.Log("Sluice — уровень создан");
     }
 
     static NavMeshSurface AddKeeper(QuartersInteraction player, SlidingDoor[] doors, Material iron,

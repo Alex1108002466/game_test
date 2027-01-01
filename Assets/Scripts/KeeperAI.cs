@@ -86,8 +86,8 @@ public sealed class KeeperAI : MonoBehaviour
 
     void Hear(Vector3 source, Sound sound)
     {
-        if (!isActiveAndEnabled || attacking || !agent.enabled || !agent.isOnNavMesh || sees || Time.time < grace) return;
-        if (source.y < -2 && (!player.run.CanPass || source.z < -6)) return;
+        if (!isActiveAndEnabled || player.Captured || attacking || !agent.enabled || !agent.isOnNavMesh || sees || Time.time < grace) return;
+        if (source.y < -2 && source.z < 5.85f) return;
         bool lure = sound == Sound.Bell || sound == Sound.Impact;
         if (!lure && Time.time < distractionUntil) return;
         float range = sound switch { Sound.Step => 5.2f, Sound.Door => 7, Sound.Creak => 9,
@@ -137,7 +137,7 @@ public sealed class KeeperAI : MonoBehaviour
 
     bool CanSee()
     {
-        if (player.Hidden || (player.transform.position.y < -2 && !player.run.CanPass)) return false;
+        if (player.Hidden || player.Captured || (player.transform.position.y < -2 && player.transform.position.z < 5.85f)) return false;
         Vector3 offset = eyes.transform.position - (transform.position + Vector3.up*1.73f);
         float range = LighthouseMenu.Difficulty == 0 ? 7 : LighthouseMenu.Difficulty == 1 ? 10 : 13;
         if (offset.sqrMagnitude > range*range) return false;
@@ -173,6 +173,7 @@ public sealed class KeeperAI : MonoBehaviour
         if (Time.timeScale == 0 || attacking) return;
         if (LighthouseMenu.Explore)
         {
+            player.GetComponent<KeeperPlayer>().Relocate(new(0,-StormRun.Storey+.04f,StormRun.LandingZ));
             gameObject.SetActive(false);
             return;
         }
@@ -198,7 +199,7 @@ public sealed class KeeperAI : MonoBehaviour
 
         sees = CanSee();
         float distance = Vector3.Distance(transform.position, player.transform.position);
-        if (!player.Hidden && (distance < .75f || (sees && distance < 1.34f)) &&
+        if (!player.Captured && !player.Hidden && (distance < .75f || (sees && distance < 1.34f)) &&
             Clear(eyes.transform.position) &&
             !Physics.Linecast(transform.position + Vector3.up, player.transform.position + Vector3.up,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))

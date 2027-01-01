@@ -7,10 +7,7 @@ public sealed class StormRun : MonoBehaviour
     float Duration => 60f * LighthouseMenu.Minutes;
     QuartersInteraction player;
     void Awake() => player = GetComponent<QuartersInteraction>();
-    public Transform water, lid, wheel, stairGate, drainGate;
-    public bool Sealed { get; private set; } = true;
-    float opening;
-    public bool CanPass => opening >= 1;
+    public Transform water, lid;
     public const float LandingZ = 2.6f;
     public CarryItem[] parts;
     public Vector3[] sockets;
@@ -38,9 +35,6 @@ public sealed class StormRun : MonoBehaviour
     public void Seal(bool introductory)
     {
         bands = introductory ? 0 : System.Math.Min(3,System.Math.Floor(bands)+1);
-        Sealed = true;
-        opening = 0;
-        SetGates();
         WaterLevel();
     }
 
@@ -49,30 +43,6 @@ public sealed class StormRun : MonoBehaviour
         if (bands < 3) return false;
         End("Третья отметка", "Вода достигла красной черты. Насосная и причал затоплены.");
         return true;
-    }
-
-    public string Valve(bool interact)
-    {
-        if (!Sealed) return CanPass ? "Решётки открыты" : "Решётки поднимаются…";
-        if (interact)
-        {
-            Sealed = false;
-            LighthouseNoise.Emit(wheel.position,LighthouseNoise.Kind.Door);
-        }
-        return "E  ·  Повернуть вентиль и открыть выходы";
-    }
-
-    void SetGates()
-    {
-        float rise = Mathf.SmoothStep(0,1,opening);
-        wheel.localRotation = Quaternion.Euler(0,0,-540*rise);
-        foreach (var gate in new[]{stairGate,drainGate})
-        {
-            var pos = gate.position;
-            pos.y = -Storey+2.72f*rise;
-            gate.position = pos;
-            gate.localScale = new Vector3(1,1-.94f*rise,1);
-        }
     }
 
     void WaterLevel()
@@ -116,16 +86,7 @@ public sealed class StormRun : MonoBehaviour
     void Update()
     {
         if (Ended || player.Captured || Time.timeScale == 0) return;
-        if (LighthouseMenu.Explore)
-        {
-            if (Sealed) { Sealed=false; opening=1; SetGates(); }
-            return;
-        }
-        if (!Sealed && opening<1)
-        {
-            opening = Mathf.Min(1,opening+Time.deltaTime/1.35f);
-            SetGates();
-        }
+        if (LighthouseMenu.Explore) return;
         bands = System.Math.Min(3,bands+3.0*Time.deltaTime/Duration);
         WaterLevel();
         Flooded();
@@ -159,9 +120,8 @@ public sealed class StormRun : MonoBehaviour
         }
         if (LighthouseMenu.Hints && p.y < -2 && p.z > -13 && p.z < 5.85f)
         {
-            string hint = Sealed ? "Найдите красный вентиль у решётки и нажмите E" :
-                p.z < -4 ? "Ctrl  ·  Проползите к лестнице в мастерскую" :
-                "У вентиля — лестница в маяк. Напротив — водоотвод в мастерскую.";
+            string hint = p.z < -5.6f ? "Перед решёткой найдите скобы и нажмите E" :
+                "Напротив гермодвери — круглый слив. Присядьте на Ctrl";
             GUI.Box(new Rect(mid-250,94,500,35),hint);
         }
         if (LighthouseMenu.Hints && p.z > 5.85f && p.z < 9 && Mathf.Abs(p.x) < 1.65f)
@@ -179,7 +139,7 @@ public sealed class StormRun : MonoBehaviour
         {
             float y = top - 108 + 28*i + (i>=3 ? 42 : 0);
             if (i%3 == 0) GUI.Label(new Rect(mid-198,y-31,400,28),
-                (i==0 ? "01    Лодка   /   Подвал" : "02    Сигнал   /   Фонарная") + $"     {Count(i)}/3");
+                (i==0 ? "01    Лодка   /   Мастерская" : "02    Сигнал   /   Фонарная") + $"     {Count(i)}/3");
             GUI.Label(new Rect(mid-185,y,380,26), Names[i] + "    ·    " +
                 (installed[i] ? "установлено" : parts[i].transform.parent ? "в руке" : Floor(parts[i].transform.position)));
         }

@@ -66,7 +66,15 @@ public static partial class LighthouseLevel
             Deck(s*7.5f,H,2.65f,10,3.1f);
             Deck(s*11,2*H,0,8,14);
             Rail(2.5f*s,2.65f,.1f,3.1f);
-            Wall(s*8.05f,0,-6.94f,13.9f,.18f,blue);
+            if (s>0) Wall(8.05f,0,-6.94f,13.9f,.18f,blue);
+            else
+            {
+                // Leave a 0.8 m opening in the west half of the vestibule wall.
+                Wall(-9.35f,0,-6.94f,11.3f,.18f,blue);
+                Wall(-2,0,-6.94f,1.8f,.18f,blue);
+                Box("Sill",root,new(-3.3f,.6f,-6.94f),new(.8f,1.2f,.18f),blue);
+                Box("Lintel",root,new(-3.3f,2.74f,-6.94f),new(.8f,1.48f,.18f),blue);
+            }
             // West flight rises north, east flight rises south.
             for(int i=0;i<22;i++)
             {
@@ -92,9 +100,12 @@ public static partial class LighthouseLevel
                     Wall(s*5.6f,y,end*6.4f,.2f,1.2f,tint);
                     Box("Arch",root,new(s*5.6f,y+2.99f,end*4.55f),new(.23f,1,2.5f),ebony);
                     float z=end*6.77f;
-                    Box("Glass",root,new(s*3.3f,y+1.96f,z),new(1.48f,1.96f,.06f),glass);
-                    Decor("Mullion",root,new(s*3.3f,y+1.96f,z-end*.06f),new(.085f,2,.08f),iron);
-                    Decor("Transom",root,new(s*3.3f,y+1.96f,z-end*.06f),new(1.5f,.09f,.08f),iron);
+                    if (s>0 || end>0 || storey>0)
+                    {
+                        Box("Glass",root,new(s*3.3f,y+1.96f,z),new(1.48f,1.96f,.06f),glass);
+                        Decor("Mullion",root,new(s*3.3f,y+1.96f,z-end*.06f),new(.085f,2,.08f),iron);
+                        Decor("Transom",root,new(s*3.3f,y+1.96f,z-end*.06f),new(1.5f,.08f,.08f),iron);
+                    }
                     Lamp(root,new(3.2f*s,y+2,end*6.34f),new(.38f,.65f,.92f),5.6f,4);
                     float x=s*8.92f, center=end*3.54f;
                     Decor("Rug border",root,new(x,y+.012f,center),new(4.5f,.014f,4.1f),gold);

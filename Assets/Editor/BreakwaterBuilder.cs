@@ -41,7 +41,7 @@ public static partial class LighthouseLevel
             Box("Pier curb",null,new(side*1.17f,.24f,-8.92f),new(.15f,.48f,6.35f),iron);
             for (int j=0;j<=6;j++)
                 Box("Pier post",null,new(side*1.17f,0,-6-j),new(.16f,2.34f,.16f),pine);
-            for (int j=0;j<20;j++)
+            for (int j=2;j<20;j++)
             {
                 float x = side*(2.5f+j*1.2f);
                 Decor("Foam",null,new(x,-1.47f,-10+Mathf.Sin(j*12)*3),
@@ -51,7 +51,7 @@ public static partial class LighthouseLevel
             }
         }
         foreach (int side in new[]{-1,1})
-            Decor("Open sea",null,new(side*55.9f,-1.59f,-36),new(108,.15f,60),sea);
+            Decor("Open sea",null,new(side*58.1f,-1.59f,-36),new(108,.15f,60),sea);
         Lamp(null,new(0,3,-9),new(.4f,.69f,1),10,7);
         var house = new GameObject("Мастерская на сваях").transform;
         house.position = new(0,0,-16);
@@ -85,58 +85,4 @@ public static partial class LighthouseLevel
         Decor("Coals",house,new(3.24f,1.37f,-2.6f),new(.64f,.35f,.04f),amber);
     }
 
-    static void BuildDrain(StormRun run,Material iron,Material pine,Material amber,Material sea)
-    {
-        var red = Paint("Valve red","E13921",true);
-        var valve = Station(TowerStation.Type.Valve,new(-1.65f,-H+1.57f,4.68f));
-        Box("Stem",valve.transform,new(0,-.77f,.18f),new(.22f,1.6f,.22f),iron);
-        Box("Hub",valve.transform,Vector3.zero,new(.24f,.24f,.4f),red);
-        run.wheel = new GameObject("Handwheel").transform;
-        run.wheel.SetParent(valve.transform,false);
-        run.wheel.localPosition = Vector3.back*.22f;
-        for(int i=0;i<12;i++)
-        {
-            var spoke = new GameObject("Rim section").transform;
-            spoke.SetParent(run.wheel,false);
-            spoke.localRotation = Quaternion.Euler(0,0,i*30);
-            Box("Rim",spoke,new(0,.4f,0),new(.22f,.085f,.09f),red);
-            if(i%3==0) Box("Spoke",spoke,new(0,.21f,0),new(.065f,.4f,.08f),red);
-        }
-        Box("Knob",run.wheel,new(0,.4f,-.08f),new(.12f,.12f,.22f),pine);
-        foreach (int side in new[]{-1,1})
-        {
-            var grill = new GameObject("Sluice").transform;
-            grill.position = new(0,-H,side*5.95f);
-            if (side>0) run.stairGate=grill;
-            else run.drainGate=grill;
-            for(int i=-4;i<=4;i++)
-                Box("Bar",grill,new(i*.27f,1.45f,0),new(.11f,2.9f,.12f),iron).gameObject.layer=3;
-            Box("Latch",grill,new(0,1.46f,0),new(2.3f,.15f,.14f),pine).gameObject.layer=3;
-            Box("Gate header",null,new(0,-H+3.16f,side*5.95f),new(2.35f,.61f,.23f),iron);
-            Decor("Exit light",null,new(0,-H+2.94f,side*5.8f),new(.85f,.12f,.08f),amber);
-        }
-        Box("Drain floor",null,new(0,-H-.12f,-11.5f),new(2.4f,.24f,9),sea);
-        Box("Low drain",null,new(0,-H+1.41f,-9.45f),new(2.4f,.22f,6.7f),iron);
-        Box("Shaft end",null,new(0,-H+1.7f,-16),new(2.4f,3.4f,.2f),iron);
-        foreach(int side in new[]{-1,1})
-            Box("Drain wall",null,new(side*1.15f,-H+1.72f,-10.9f),new(.2f,3.44f,10.2f),sea);
-        for (int i=0;i<3;i++)
-        {
-            Decor("Guide",null,new(0,-H+1.27f,-7-i*2.55f),new(.6f,.05f,.14f),amber);
-            Lamp(null,new(0,-H+1,-7-i*2.55f),new(.3f,.66f,.8f),3.7f,2);
-        }
-        var ladder = Station(TowerStation.Type.Hatch,new(0,-H,-15.7f));
-        ladder.destination="Мастерская";
-        ladder.exit=new(0,.04f,-14.5f);
-        for (int i=0;i<11;i++)
-            Box("Rung",ladder.transform,new(0,.26f+i*.3f,0),new(.9f,.075f,.15f),amber);
-        foreach(float x in new[]{-.43f,.43f})
-            Box("Rail",ladder.transform,new(x,1.7f,0),new(.065f,3.4f,.08f),iron);
-        var cover = Station(TowerStation.Type.Hatch,new(0,0,-15.7f));
-        cover.destination="Водоотвод";
-        cover.exit=new(0,-H+.05f,-14.7f);
-        Box("Hatch",cover.transform,new(0,.045f,0),new(1.25f,.09f,1.32f),iron);
-        for(int i=-1;i<=1;i++)
-            Decor("Stripe",cover.transform,new(i*.37f,.1f,0),new(.06f,.024f,1.1f),amber);
-    }
 }
