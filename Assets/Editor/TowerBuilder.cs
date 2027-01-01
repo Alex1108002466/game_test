@@ -125,7 +125,7 @@ public static partial class LighthouseLevel
             Reach(new(0,0,-15));
             Reach(new(0,0,-17.5f));
             Reach(new(0,0,3.98f));
-            CheckDrain();
+            CheckDrain(run.water);
             for (int i=0; i<run.sockets.Length; i++)
             {
                 Vector3 point = run.sockets[i];
@@ -170,7 +170,23 @@ public static partial class LighthouseLevel
         water.SetFloat("_Smoothness",.9f);
         water.SetShaderPassEnabled("ShadowCaster",false);
         water.renderQueue = (int)RenderQueue.Transparent;
-        run.water = Decor("Flood",null,new(0,-H+.12f,0),new(13,.03f,13),water);
+        water.SetFloat("_Cull",(float)CullMode.Off);
+        // Shared horizontal waterline. Quads meet at the mouth without a vertical seam.
+        run.water = new GameObject("Tide").transform;
+        run.water.position = Vector3.down*(H+.02f);
+        void Surface(string name,float x,float near,float far,float width)
+        {
+            var sheet=GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sheet.name=name;
+            Object.DestroyImmediate(sheet.GetComponent<Collider>());
+            sheet.transform.SetParent(run.water,false);
+            sheet.transform.localPosition=new(x,0,(near+far)/2);
+            sheet.transform.localRotation=Quaternion.Euler(90,0,0);
+            sheet.transform.localScale=new(width,far-near,1);
+            sheet.GetComponent<Renderer>().sharedMaterial=water;
+        }
+        Surface("Basement tide",0,DrainPassage.Mouth,5.75f,11.64f);
+        Surface("Drain tide",DrainPassage.X,-13.18f,DrainPassage.Mouth,1.26f);
 
         var boat = Station(TowerStation.Type.Boat,new(-1.85f,0,-16.3f)).transform;
         Box("Keel",boat,new(0,.82f,0),new(1.55f,.65f,3.4f),pine);

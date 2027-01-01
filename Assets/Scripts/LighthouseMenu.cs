@@ -168,7 +168,7 @@ public sealed class LighthouseMenu : MonoBehaviour
                     Difficulty==1 ? "Обычный слух и скорость" : "Острый слух, быстрая погоня";
                 Label($"{Minutes} мин. до прилива   ·   {danger}",380,15,Mist);
                 if (Button("Начать игру",428,true)) { Explore=false; Switch(Page.Play); }
-                if (Button("Осмотр с подвала   ·   без врага и прилива",480)) { Explore=true; Switch(Page.Play); }
+                if (Button("Осмотр с подвала   ·   без врага",480)) { Explore=true; Switch(Page.Play); }
                 if (Button("Настройки",532)) Switch(Page.Settings);
                 if (Button("Как играть",584)) Switch(Page.Guide);
                 if (Button("Выйти",636)) Quit();

@@ -220,7 +220,7 @@ public static partial class LighthouseLevel
         Box("Clapper",actions.bell,new(0,-.18f,0),new(.065f,.2f,.065f),iron);
         EscapeRoutes(actions,pine,iron,sea,cloth,amber,glass,brass);
         actions.run.lid = trap;
-        BuildDrain(iron,amber,sea);
+        BuildDrain(iron,amber,sea,actions.run.water);
         player.AddComponent<HousePlan>();
         var menu = player.AddComponent<LighthouseMenu>();
         menu.imageFile = illustration;

@@ -1,30 +1,35 @@
 using UnityEngine;
+using static DrainPassage;
 
 public static partial class LighthouseLevel
 {
     const float PipeX = DrainPassage.X, ShaftZ = DrainPassage.Z;
-    const float BottomAxis = -H+.56f, TopAxis = DrainPassage.Top;
+    static readonly Quaternion LowerTilt=Quaternion.Euler(Pitch(LowerGrade),0,0);
+    static readonly Quaternion UpperTilt=Quaternion.Euler(Pitch(UpperGrade),0,0);
 
     // Tangential plates leave a circular bore. Short, thick sections form flanges.
-    static void Tube(float y,float z,float length,float bore,float thickness,Material finish)
+    static void Tube(float z,float length,float bore,float thickness,Material finish,bool upper=false)
     {
+        float y=upper ? Upper(z) : Floor(z)+.56f;
+        Quaternion tilt=upper ? UpperTilt : LowerTilt;
+        length/=(tilt*Vector3.forward).z;
         const int count=24;
         float width=2*(bore+thickness)*Mathf.Tan(Mathf.PI/count);
         for (int i=0;i<count;i++)
         {
-            var rotation=Quaternion.Euler(0,0,i*360f/count);
+            var rotation=tilt*Quaternion.Euler(0,0,i*360f/count);
             var center=new Vector3(PipeX,y,z)+rotation*Vector3.up*(bore+thickness/2);
             Decor("Pipe plate",null,center,new(width,thickness,length),finish).rotation=rotation;
         }
     }
 
-    static void BuildDrain(Material iron,Material amber,Material sea)
+    static void BuildDrain(Material iron,Material amber,Material sea,Transform water)
     {
         var rust=Paint("Oxide","963C1F");
         var steel=Paint("Galvanized","738688");
         var room=new GameObject("Кессон").transform;
         room.position=Vector3.down*H;
-        Box("Floor",room,new(0,-.12f,0),new(12,.24f,13.8f),iron);
+        Box("Floor",room,new(0,-.12f,.6f),new(12,.24f,12.6f),iron);
         foreach (int side in new[]{-1,1})
         {
             Box("Masonry",room,new(side*5.89f,1.73f,0),new(.22f,3.46f,11.8f),sea);
@@ -67,19 +72,21 @@ public static partial class LighthouseLevel
         void Guide(Vector3 center,Vector3 size)
         {
             var shape=new GameObject("Drain clearance").AddComponent<BoxCollider>();
-            shape.transform.position=center;
+            center.y+=Floor(center.z)+H;
+            shape.transform.SetPositionAndRotation(center,LowerTilt);
             shape.size=size;
         }
-        Guide(new(PipeX,-H-.08f,-10),new(1.2f,.16f,7));
+        Guide(new(PipeX,-H-.08f,-9.5f),new(1.2f,.16f,7.8f));
         Guide(new(PipeX,-H+1.24f,-9.5f),new(1.2f,.18f,7.6f));
         foreach(int side in new[]{-1,1})
-            Guide(new(PipeX+side*.51f,BottomAxis,-9.5f),new(.12f,1.25f,7.6f));
-        Tube(BottomAxis,-7.7f,4.2f,.59f,.085f,steel);
-        Tube(BottomAxis,-12.1f,2.2f,.59f,.085f,steel);
-        Tube(BottomAxis,-5.63f,.16f,.59f,.3f,iron);
+            Guide(new(PipeX+side*.51f,-H+.56f,-9.5f),new(.12f,1.25f,7.6f));
+        Tube(-7.7f,4.2f,.59f,.085f,steel);
+        Tube(-12.1f,2.2f,.59f,.085f,steel);
+        Tube(-5.63f,.16f,.59f,.3f,iron);
         foreach(float z in new[]{-7.4f,-9.68f,-11.12f,-12.94f})
-            Tube(BottomAxis,z,.09f,.575f,.08f,rust);
-        var grate=Station(TowerStation.Type.Grate,new(PipeX,BottomAxis,-13)).transform;
+            Tube(z,.09f,.575f,.08f,rust);
+        var grate=Station(TowerStation.Type.Grate,new(PipeX,Floor(-13)+.56f,-13)).transform;
+        grate.rotation=LowerTilt;
         for(int i=-3;i<=3;i++)
         {
             float span=2*Mathf.Sqrt(.36f-i*i*.0225f);
@@ -88,40 +95,60 @@ public static partial class LighthouseLevel
         }
         Box("Beyond grate",grate,new(0,0,-.19f),new(1.3f,1.3f,.09f),sea);
         Lamp(grate,new(0,.19f,.6f),new(.28f,.68f,1),3,1);
-        Lamp(null,new(PipeX,BottomAxis,-7.8f),new(.36f,.72f,.91f),3,1);
+        Lamp(null,new(PipeX,Floor(-7.8f)+.56f,-7.8f),new(.36f,.72f,.91f),3,1);
 
         var shaft=new GameObject("Скобы").transform;
         shaft.position=new(PipeX,-H,ShaftZ);
-        Box("Base",shaft,new(0,-.05f,0),new(1.32f,.1f,1.2f),iron);
+        float drop=-H-Floor(ShaftZ);
+        Decor("Base",shaft,new(0,-drop-.05f,0),new(1.32f,.1f,1.24f),iron).rotation=LowerTilt;
         foreach(int side in new[]{-1,1})
         {
-            Box("Lining",shaft,new(side*.65f,2.97f,0),new(.1f,5.94f,1.4f),iron);
-            Box("Riser",shaft,new(0,2.95f,side*.65f),new(1.2f,3.5f,.1f),sea);
-            Decor("Ladder",shaft,new(.51f,2.74f,side*.28f),new(.06f,5.48f,.06f),rust);
+            Box("Lining",shaft,new(side*.65f,2.97f-drop/2,0),new(.1f,5.94f+drop,1.4f),iron);
+            Box("Riser",shaft,new(0,2.69f,side*.65f),new(1.2f,3.22f,.1f),sea);
+            Decor("Ladder",shaft,new(.51f,2.74f-drop/2,side*.28f),new(.06f,5.48f+drop,.06f),rust);
         }
         for(int i=0;i<16;i++)
-            Decor("Rung",shaft,new(.49f,.31f+i*.33f,0),new(.08f,.055f,.63f),i%4==2?amber:steel);
+            Decor("Rung",shaft,new(.49f,.31f-drop+i*.33f,0),new(.08f,.055f,.63f),i%4==2?amber:steel);
         Box("Cap",shaft,new(0,5.94f,0),new(1.4f,.12f,1.4f),iron);
-        Box("Back",shaft,new(0,5.29f,-.65f),new(1.2f,1.18f,.1f),sea);
-        Tube(BottomAxis,-9.81f,.08f,.59f,.27f,iron);
-        Tube(BottomAxis,-10.99f,.08f,.59f,.27f,iron);
+        Box("Back",shaft,new(0,5.09f,-.65f),new(1.2f,1.58f,.1f),sea);
+        Tube(-9.81f,.08f,.59f,.27f,iron);
+        Tube(-10.99f,.08f,.59f,.27f,iron);
         Lamp(shaft,new(-.3f,1.2f,0),new(1,.56f,.23f),4,2);
         Lamp(shaft,new(-.32f,5.32f,0),new(.46f,.68f,1),5,3);
-        Tube(TopAxis,-8.32f,3,.4f,.09f,steel);
-        Tube(TopAxis,-9.8f,.14f,.4f,.5f,iron);
-        Tube(TopAxis,-8.35f,.08f,.38f,.08f,rust);
-        Tube(TopAxis,-6.82f,.16f,.4f,.22f,iron);
-        var exit=Station(TowerStation.Type.Outlet,new(PipeX,TopAxis,-6.89f));
+        Box("Upper casing",shaft,new(0,5.69f,.65f),new(1.2f,.5f,.1f),sea);
+        Tube(-8.32f,3,.4f,.09f,steel,true);
+        Tube(-9.8f,.14f,.4f,.5f,iron,true);
+        Tube(-8.35f,.08f,.38f,.08f,rust,true);
+        Tube(-6.82f,.16f,.4f,.22f,iron,true);
+        // A shallow runoff channel on the low side of the waste chute.
+        var wet=Paint("Runoff","37615E");
+        wet.SetFloat("_Smoothness",.94f);
+        Decor("Runoff",null,new(PipeX,Upper(-8.42f)-.37f,-8.42f),
+            new(.24f,.016f,2.93f),wet).rotation=UpperTilt;
+        var flow=new GameObject("Trickle").AddComponent<DrainFlow>();
+        flow.water=water;
+        flow.drops=new Transform[14];
+        for(int i=0;i<flow.drops.Length;i++)
+            flow.drops[i]=Decor("Droplet",flow.transform,new(PipeX,1,-9.9f),new(.018f,.05f,.018f),steel);
+        var exit=Station(TowerStation.Type.Outlet,new(PipeX,Top,-6.89f));
         exit.gameObject.AddComponent<BoxCollider>().size=new(.81f,.81f,.1f);
     }
 
-    static void CheckDrain()
+    static void CheckDrain(Transform water)
     {
+        Bounds room=water.Find("Basement tide").GetComponent<Renderer>().bounds;
+        Bounds drain=water.Find("Drain tide").GetComponent<Renderer>().bounds;
+        if (Mathf.Abs(room.min.z-drain.max.z)>.001f || drain.min.z>-13 ||
+            drain.min.x>PipeX-.59f || drain.max.x<PipeX+.59f ||
+            Mathf.Abs(room.center.y-drain.center.y)>.001f)
+            throw new System.Exception("Проверьте стык воды в подвале и сливе.");
         for(int i=0;i<=72;i++)
         {
-            Vector3 p=new(PipeX,-H,-5.25f-i*.1f);
+            float z=-5.25f-i*.1f;
+            Vector3 p=new(PipeX,Floor(Mathf.Min(z,Mouth)),z);
             if (Physics.CheckCapsule(p+Vector3.up*.35f,p+Vector3.up*.78f,.31f,1) ||
-                !Physics.Raycast(p+Vector3.up*.1f,Vector3.down,.2f,1) ||
+                !Physics.Raycast(p+Vector3.up*.1f,Vector3.down,out var ground,.2f,1) ||
+                Mathf.Abs(ground.point.y-p.y)>.01f ||
                 (i>=6 && !Physics.Raycast(p+Vector3.up*.1f,Vector3.up,1.5f,1)))
                 throw new System.Exception("Проверьте проход на Ctrl у "+p);
         }
@@ -131,9 +158,9 @@ public static partial class LighthouseLevel
                 hit.collider.GetComponentInParent<TowerStation>()?.type != type)
                 throw new System.Exception("Нет преграды "+type);
         }
-        Expect(new(PipeX,BottomAxis,-12),Vector3.back,TowerStation.Type.Grate);
+        Expect(new(PipeX,Floor(-12)+.56f,-12),Vector3.back,TowerStation.Type.Grate);
         Expect(new(0,-H+1.37f,5),Vector3.forward,TowerStation.Type.Bulkhead);
         Expect(new(0,-H+1.37f,7),Vector3.back,TowerStation.Type.Bulkhead);
-        Expect(new(PipeX,TopAxis,-6),Vector3.back,TowerStation.Type.Outlet);
+        Expect(new(PipeX,Top,-6),Vector3.back,TowerStation.Type.Outlet);
     }
 }

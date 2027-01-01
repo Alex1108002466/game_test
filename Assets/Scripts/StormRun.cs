@@ -6,7 +6,12 @@ public sealed class StormRun : MonoBehaviour
     public const float Storey = 3.7f;
     float Duration => 60f * LighthouseMenu.Minutes;
     QuartersInteraction player;
-    void Awake() => player = GetComponent<QuartersInteraction>();
+    Transform eyes;
+    void Awake()
+    {
+        player = GetComponent<QuartersInteraction>();
+        eyes = GetComponentInChildren<Camera>().transform;
+    }
     public Transform water, lid;
     public const float LandingZ = 2.6f;
     public CarryItem[] parts;
@@ -86,7 +91,17 @@ public sealed class StormRun : MonoBehaviour
     void Update()
     {
         if (Ended || player.Captured || Time.timeScale == 0) return;
-        if (LighthouseMenu.Explore) return;
+        if (LighthouseMenu.Explore)
+        {
+            var keys=Keyboard.current;
+            if (keys!=null)
+            {
+                int change=(keys.upArrowKey.isPressed?1:0)-(keys.downArrowKey.isPressed?1:0);
+                bands=System.Math.Clamp(bands+change*Time.deltaTime,0,3);
+                WaterLevel();
+            }
+            return;
+        }
         bands = System.Math.Min(3,bands+3.0*Time.deltaTime/Duration);
         WaterLevel();
         Flooded();
@@ -96,13 +111,24 @@ public sealed class StormRun : MonoBehaviour
 
     void OnGUI()
     {
+        if (Time.timeScale>0 && !HousePlan.Open && eyes.position.y<water.position.y)
+        {
+            float depth=water.position.y-eyes.position.y;
+            Color previous=GUI.color;
+            int order=GUI.depth;
+            GUI.depth=100;
+            GUI.color=new Color(.025f,.24f,.29f,.48f*Mathf.Clamp01(depth/.08f));
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+            GUI.color=previous;
+            GUI.depth=order;
+        }
         float mid = Screen.width*.5f, top = Screen.height*.5f;
         if (HousePlan.Open || player.Captured || Time.timeScale == 0) return;
         int s = Mathf.CeilToInt(Duration*(1-(float)bands/3));
         float x = Screen.width-312;
         Vector3 p = transform.position;
         if (LighthouseMenu.Explore)
-            GUI.Box(new Rect(x,12,300,51),$"Осмотр   ·   {Floor(p)}\nM  План дома     Tab  Журнал");
+            GUI.Box(new Rect(x,12,300,72),$"Осмотр   ·   {Floor(p)}\nM  План дома     Tab  Журнал\n↑ ↓  Вода    {(float)bands:F1} / 3");
         else
         {
             GUI.Box(new Rect(x,12,300,72),
